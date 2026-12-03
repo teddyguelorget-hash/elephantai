@@ -27,6 +27,7 @@ jobs:
       - run: node tests/v4/test-import-aide.mjs
       - run: node tests/v4/test-securite.mjs
       - run: node tests/v4/test-v403.mjs
+      - run: node tests/v4/test-v404.mjs
       - run: python3 outils/vecteurs_format.py --verifier
       - run: python3 outils/construire_web_reproductible.py --verifier
       - run: python3 outils/appliquer_version.py --verifier
