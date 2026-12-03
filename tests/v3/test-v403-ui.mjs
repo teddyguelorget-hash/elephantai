@@ -45,7 +45,24 @@ try {
   ok("création : robustesse affichée en direct (« trop courte »)", /trop courte/.test(await pg.$eval("#vForce", (e) => e.textContent)));
   await pg.evaluate(() => (document.querySelector("#vP1").value = "")); await pg.type("#vP1", "tartine girafe nuage piano orage"); await wait(100);
   ok("création : phrase de 5 mots jugée au moins « moyenne »", /moyenne|bonne/.test(await pg.$eval("#vForce", (e) => e.textContent)));
+  // 4) création réelle : le conseil de sauvegarde reste visible après l'ouverture (toast), pas seulement dans le journal caché
+  await pg.type("#vP2", "tartine girafe nuage piano orage");
+  const inp = await pg.$("#vFichiers"); await inp.uploadFile(B.RACINE + "/tests/data/exports-exemples/chatgpt-conversations.json"); await wait(500);
+  await pg.evaluate(() => document.querySelector("#vCreer").click());
+  await pg.waitForFunction(() => /sauvegarde/.test(document.querySelector("#toast").textContent) && !document.querySelector("#toast").hidden, { timeout: 60000 }).catch(() => {});
+  ok("création : conseil « fais une sauvegarde » affiché à l'ouverture de la nouvelle base", await pg.evaluate(() => !document.querySelector("#toast").hidden && /Exporter ma base chiffrée/.test(document.querySelector("#toast").textContent)));
 } catch (x) { ok("exécution sans exception", false, x.stack); }
+// 5) démo touchée PENDANT le chargement : le démarrage ne doit pas écraser la démo (« Pas encore de Cortex ») ni réafficher l'accueil
+try {
+  const ctx2 = await br.createBrowserContext(); const p2 = await ctx2.newPage();
+  await p2.emulate({ viewport: { width: 412, height: 860, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } });
+  p2.on("pageerror", (e) => erreurs.push(e.message));
+  await p2.goto(sv.url, { waitUntil: "domcontentloaded" });
+  await p2.waitForSelector("#btnDemo"); await p2.evaluate(() => document.querySelector("#btnDemo").click());
+  await p2.waitForFunction(() => /Démo/.test(document.querySelector("#etat").textContent), { timeout: 60000 }).catch(() => {}); await wait(2500);
+  ok("démo ouverte pendant le chargement : l'état reste « Démo fictive ouverte » (pas écrasé par le démarrage)", /Démo fictive/.test(await p2.$eval("#etat", (e) => e.textContent)));
+  await ctx2.close();
+} catch (x) { ok("démo pendant le chargement : sans exception", false, x.stack); }
 ok("aucune requête sortante (seulement 127.0.0.1, data:, blob:)", sortantes.length === 0, sortantes.join(" "));
 ok("aucune erreur JavaScript", erreurs.length === 0, erreurs.join(" | "));
 await br.close(); sv.s.close();

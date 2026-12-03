@@ -181,6 +181,7 @@ async function demarrer() {
   const blob = PC ? (PC.cortex_local ? true : null) : await obtenirBlob();
   // une base existe : Cortex importée (Android/PC) OU base fabriquée à partir des exports (« vierge », gardée dans le navigateur, y compris sur PC)
   const aUneBase = !!blob || (base === "vierge" && !!(await idbGet("vierge")));
+  if (db) return; // v4.0.3 : la démo (ou une base) a été ouverte pendant le chargement : ne pas écraser l'écran ni l'état
   if (editionVierge && !aUneBase) info = "Aucune base sur cet appareil pour l'instant : c'est normal au premier lancement. Touche « Créer ou compléter ma base » (le bouton « ? » explique tout, même sans connexion).";
   $("#ouvrirInfo").textContent = info + (man && man.fabrique_le ? ` Fabriquée le ${dateFr(man.fabrique_le)}.` : "");
   $("#repliInfo").textContent = info;
@@ -686,6 +687,7 @@ async function creerVierge() {
     if (!vModeAjout) J("Conseil : fais tout de suite une sauvegarde hors de l'appli — Réglages › « Exporter ma base chiffrée » (si l'appli ou le navigateur est effacé, la base part avec).");
     $("#vP1").value = $("#vP2").value = $("#vPA").value = ""; vFichiers = []; vCollages = [];
     await ouvrir(phrase);
+    if (!vModeAjout) toast("Base créée. Conseil : fais tout de suite une sauvegarde — Réglages › « Exporter ma base chiffrée ».", 9000);
   } catch (x) { J("Erreur : " + (x.message || x)); }
   finally { $("#vCreer").disabled = false; majPrets(); }
 }
