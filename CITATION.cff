@@ -9,11 +9,14 @@ authors:
     alias: "TedX"
 version: "4.0.1"
 date-released: "2026-12-03"
-doi: 10.5281/zenodo.24766176
+doi: 10.5281/zenodo.24766175
 identifiers:
   - type: doi
     value: "10.5281/zenodo.24766175"
-    description: "Concept DOI (toutes les versions)"
+    description: "Concept DOI (toutes les versions) — DOI à citer de préférence"
+  - type: doi
+    value: "10.5281/zenodo.24766176"
+    description: "DOI de la version 4.0.1"
 license: AGPL-3.0-only
 repository-code: "https://github.com/teddyguelorget-hash/elephantai"
 keywords: ["mémoire personnelle", "IA", "export", "recherche locale", "SQLite FTS5", "chiffrement", "hors ligne"]

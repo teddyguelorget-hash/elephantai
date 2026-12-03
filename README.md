@@ -28,7 +28,7 @@ La version 4.0.0 est la **première base publique** du projet : elle est livrée
 
 ## Installation rapide
 
-Tous les binaires officiels sont dans les **[Releases GitHub](https://github.com/teddyguelorget-hash/elephantai/releases)** ([v4.0.0](https://github.com/teddyguelorget-hash/elephantai/releases/tag/v4.0.0)), avec un fichier `SHA256SUMS.txt`.
+Tous les binaires officiels sont dans les **[Releases GitHub](https://github.com/teddyguelorget-hash/elephantai/releases)** (dernière : [v4.0.1](https://github.com/teddyguelorget-hash/elephantai/releases/tag/v4.0.1) ; les binaires sont identiques à ceux de la [v4.0.0](https://github.com/teddyguelorget-hash/elephantai/releases/tag/v4.0.0)). Chaque release joint un fichier [`SHA256SUMS.txt`](https://github.com/teddyguelorget-hash/elephantai/releases/download/v4.0.1/SHA256SUMS.txt). Les mêmes empreintes sont recopiées plus bas, dans ce README (canal séparé de la release).
 
 ### Android
 1. Télécharge `elephantAI-v4.0.0-release.apk` depuis la [Release v4.0.0](https://github.com/teddyguelorget-hash/elephantai/releases/tag/v4.0.0) (build **release**, signé par l'auteur, non débogable).
@@ -37,13 +37,86 @@ Tous les binaires officiels sont dans les **[Releases GitHub](https://github.com
 
 Si tu avais installé l'ancien APK « debug », désinstalle-le d'abord (exporte ta base avant : Réglages → « Exporter ma base chiffrée ») : Android refuse de remplacer une appli signée par une autre clé.
 
-### Vérifier ce que tu as téléchargé
-- Empreintes : `sha256sum -c SHA256SUMS.txt` (Linux/macOS) ou `Get-FileHash <fichier> -Algorithm SHA256` (Windows PowerShell).
-- Signature de l'APK : `apksigner verify --print-certs elephantAI-v4.0.0-release.apk` doit afficher le certificat **CN=Teddy Guelorget** avec l'empreinte SHA-256 :
-  ```
-  A4:EB:DF:45:78:61:DF:3B:14:77:BF:51:81:82:11:58:49:F4:35:E3:F1:FD:4F:BC:91:FB:19:4E:6F:D3:97:4C
-  ```
-  Toute autre empreinte = APK non officiel : ne l'installe pas. Détails : `docs/ANDROID-CLE-DE-SIGNATURE.md`.
+### Vérifier les fichiers
+
+Ces empreintes sont publiées **ici, sur la branche `main`**, en plus de celles jointes à la [Release](https://github.com/teddyguelorget-hash/elephantai/releases/tag/v4.0.1). C'est un **canal séparé** : quelqu'un qui pourrait remplacer les binaires d'une release (et le `SHA256SUMS.txt` ou la clé publique qui l'accompagnent) ne modifierait pas automatiquement ce README. Compare toujours ce que tu télécharges avec les valeurs ci-dessous (ou avec une copie de ce fichier que tu as déjà mise de côté). Portée de cette preuve et limites : [`docs/PREUVE-ET-CONFIANCE.md`](docs/PREUVE-ET-CONFIANCE.md).
+
+Les sommes SHA-256 ci-dessous ont été vérifiées le 3 décembre 2026 (Europe/Paris) en retéléchargeant chaque fichier publié et en recalculant son empreinte : elles correspondent aux fichiers réellement publiés.
+
+#### Clé GPG (tags signés)
+
+Empreinte complète (ed25519) :
+
+```
+B3DB52DE44A55E785E5EA3DF789DBDEB1984F06D
+```
+
+Titulaire : `Teddy Guelorget (elephantAI release) <teddyguelorget-hash@users.noreply.github.com>`.
+
+```bash
+# Importer la clé publique (jointe à la release, ou exportée ailleurs),
+# puis vérifier qu'elle a bien cette empreinte — avant de lui faire confiance.
+gpg --import elephantai-v4-cle-publique-gpg.asc
+gpg --fingerprint B3DB52DE44A55E785E5EA3DF789DBDEB1984F06D
+# Doit afficher exactement :
+#   B3DB 52DE 44A5 5E78 5E5E  A3DF 789D BDEB 1984 F06D
+
+# Vérifier le tag git signé (depuis un clone du dépôt).
+# `git tag -v` appelle gpg --verify sur l'objet du tag.
+git tag -v v4.0.1
+# équivalent : git verify-tag v4.0.1
+```
+
+Si tu as un fichier de signature détachée (`.sig` / `.asc` à côté d'un fichier), la commande directe est `gpg --verify fichier.sig fichier`.
+
+#### Certificat de l'APK Android
+
+L'APK officiel `elephantAI-v4.0.0-release.apk` (build **release**, non débogable) doit être signé par le certificat **CN=Teddy Guelorget**, empreinte SHA-256 :
+
+```
+A4:EB:DF:45:78:61:DF:3B:14:77:BF:51:81:82:11:58:49:F4:35:E3:F1:FD:4F:BC:91:FB:19:4E:6F:D3:97:4C
+```
+
+```bash
+apksigner verify --print-certs elephantAI-v4.0.0-release.apk
+# → Signer #1 certificate DN: CN=Teddy Guelorget
+# → Signer #1 certificate SHA-256 digest:
+#   a4ebdf457861df3b1477bf518182115849f435e3f1fd4fbc91fb194e6fd3974c
+```
+
+Toute autre empreinte = APK non officiel : ne l'installe pas. Détails : [`docs/ANDROID-CLE-DE-SIGNATURE.md`](docs/ANDROID-CLE-DE-SIGNATURE.md).
+
+#### Sommes SHA-256 des fichiers publiés
+
+Contenu de [`SHA256SUMS.txt`](https://github.com/teddyguelorget-hash/elephantai/releases/download/v4.0.1/SHA256SUMS.txt) de la release **v4.0.1** (les binaires sont identiques à ceux de la v4.0.0 ; seul le zip source change de nom et d'empreinte) :
+
+```
+cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30  Apache-2.0.txt
+e087b21043d6a83dc79ad96a3c13958fd17194839d56f67cf70b9e02069107a1  elephantAI-v4.0.0-release.apk
+53e83c44f5645c0f2c48b73b61559594fba7bbb2844d0b419713497d41d8cab4  elephantAI-v4.0.0-windows-portable.zip
+93f4635bb2f0d08dfa6a11b2eb85bf292d379cdbc26bf4ef9ee7354a40ea4b79  elephantai-v4
+d63d83890f1b77c847c06a748143dc02ac1660ea51adce553838240cc59c658c  elephantai-v4-cle-publique-gpg.asc
+ad03aa37c8e4eb857a8598eaa19d5d163c6824a6457144b5bb0c16f2eb46aa96  elephantai-v4.0.0-linux-web.tar.gz
+6a88f5a7f86699b74f85e3c472da9e79fcb0261aebc863ab54c6343fb85d01cc  elephantai-v4.0.1-source.zip
+f35cb377b923ef7190ef5033d10a3ceeee8711c9054103773d0d4f1ed1e09fca  elephantai-v4.exe
+a3ea439f6d337c4fe739b49c5f0c73b37d0aa638c1d18cbb3f313b4a4edea395  elephantai-v4_4.0.0_amd64.deb
+```
+
+Zip source de la release **v4.0.0** (absent de la v4.0.1, empreinte différente) :
+
+```
+d78a59e195c6daf08ce965920174e438d76a9cc3d62c0acdbcca6ed38b20b1c0  elephantai-v4.0.0-source.zip
+```
+
+```bash
+# Linux / macOS : place SHA256SUMS.txt à côté des fichiers téléchargés, puis :
+sha256sum -c SHA256SUMS.txt
+
+# Windows PowerShell (exemple pour un fichier) :
+Get-FileHash .\elephantAI-v4.0.0-release.apk -Algorithm SHA256
+```
+
+Les `.exe` Windows ne sont pas signés Authenticode : SmartScreen affichera un avertissement ; fie-toi à l'empreinte SHA-256 ci-dessus.
 
 ### Linux / macOS (navigateur)
 Python 3.10+ requis, aucune dépendance à installer :
@@ -108,7 +181,7 @@ Signale une faille **en privé** via [GitHub Security Advisories](https://github
 
 ## Auteur
 
-**Teddy Guelorget** (« TedX ») — compte GitHub [`teddyguelorget-hash`](https://github.com/teddyguelorget-hash). Voir `CITATION.cff` pour citer le projet. DOI de cette version : [10.5281/zenodo.24766176](https://doi.org/10.5281/zenodo.24766176) (concept DOI, toutes les versions : [10.5281/zenodo.24766175](https://doi.org/10.5281/zenodo.24766175)).
+**Teddy Guelorget** (« TedX ») — compte GitHub [`teddyguelorget-hash`](https://github.com/teddyguelorget-hash). Pour citer le projet, vois [`CITATION.cff`](CITATION.cff) et le **DOI concept (toutes les versions)** : [10.5281/zenodo.24766175](https://doi.org/10.5281/zenodo.24766175). DOI de la version 4.0.1 seule : [10.5281/zenodo.24766176](https://doi.org/10.5281/zenodo.24766176).
 
 ## Licence : double licence AGPL-3.0 + commerciale
 
