@@ -84,3 +84,4 @@ Un agent qui tourne **sur votre propre ordinateur** peut aussi interroger votre 
 ## En cas de doute
 - Un fichier ne donne rien ? L'appli dit pourquoi (mauvais fichier, PDF, image, fichier tronqué…) et propose le copier-coller.
 - L'Aide intégrée (bouton « ? ») répond hors ligne à la plupart des questions.
+- Pas d'export officiel, ou export incomplet ? Voir [`EXTRAIRE-SES-HISTORIQUES.md`](EXTRAIRE-SES-HISTORIQUES.md) : copie manuelle, page enregistrée, ou un assistant qui a son propre navigateur (toujours sur votre compte, sans lui donner de mot de passe, en respectant les conditions d'utilisation du service).

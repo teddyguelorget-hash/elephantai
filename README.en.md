@@ -21,8 +21,31 @@ Latest release: **4.0.3** (calm first screen and guided tour, more faithful impo
 ## Install
 Binaries (Android APK signed release, Windows, Linux, `.deb`) are in [GitHub Releases](https://github.com/teddyguelorget-hash/elephantai/releases), with `SHA256SUMS.txt`; checksums, GPG key fingerprint (signed tags) and APK certificate fingerprint are also copied in [README.md](README.md#vérifier-les-fichiers). Or run `python3 windows/src/elephantai_pc.py` (Python 3.10+) and open the local page.
 
+## Getting your history
+
+Full guide: [`docs/GETTING-YOUR-HISTORY.md`](docs/GETTING-YOUR-HISTORY.md) (French: [`docs/EXTRAIRE-SES-HISTORIQUES.md`](docs/EXTRAIRE-SES-HISTORIQUES.md)). Site menus were last checked on 3 December 2026.
+
+1. **Official export** from each service: you request it while signed in, then drop the file into "Create or complete my base". You can drop several at once.
+2. **Google Takeout** for Gemini: **one archive per Google account** (there is no single export for all of your accounts). In the app, everything goes into **one base** — there are no named "collections". If you import two Takeout archives from two accounts into the same base, Gemini activity **on the same day is merged** into a single conversation (the id does not carry the account name). To keep accounts distinct: one Cortex per account, which you reopen as needed.
+3. **When there is no export, or it is incomplete** (for example Grok inside the X app): use a browser **outside** the app. Copy the text, save the page, or ask an assistant that has its own computer and browser (for example Grok Bot) to open your conversations — already signed in on **your** account — and save the text as files. Respect each service's terms of use; never give a password or your passphrase to the tool. This route also keeps hesitations and asides: elephantAI stores them on purpose, because intention lives in that noise too.
+
+| Source | Method | Format to drop in | Imported as |
+|---|---|---|---|
+| Gemini (one Google account) | Takeout for that account | Takeout `.zip` (JSON or HTML) | Gemini, one conversation **per day** |
+| Gemini (several accounts) | one Takeout **per** account | several `.zip` files | same base: identical days are merged; otherwise one Cortex per account |
+| ChatGPT | official export | `.zip` / `conversations.json` | one conversation per id (+ branches kept separately) |
+| Claude | official export (website or desktop, not the mobile app) | `.zip` / `conversations.json` | one conversation per id |
+| Grok (grok.com) | official export, accounts.x.ai | `.zip` (`prod-grok-backend.json`) | one conversation per id |
+| DeepSeek | official export (website, not the mobile app) | `.zip` / `conversations.json` | one conversation per id (+ branches kept separately) |
+| Mistral (Le Chat) | official export | JSON or `.zip` (undocumented format) | generic reader, no guarantee |
+| Perplexity | official export, or Markdown of one thread | `.zip` / JSON / `.md` | generic reader, no guarantee |
+| Copilot | Microsoft privacy dashboard (**personal** account only) | `.csv` | Copilot (about 18 months; not work / school accounts) |
+| Other, incomplete export, Grok in the X app | external browser (copy, saved page, or an assistant) | pasted text, `.txt`, `.md`, `.html` | the AI you choose, or "Other" |
+
+The importer does not read PDFs or images (no OCR), nor an X account archive. Mistral and Perplexity have no documented format: if the file is not recognised, paste the text.
+
 ## For developers
-- Architecture: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). **File formats, specified independently of the code, with public test vectors**: [`docs/FORMAT-CORTEX.md`](docs/FORMAT-CORTEX.md). Threat model: [`docs/MODELE-DE-MENACE.md`](docs/MODELE-DE-MENACE.md). Read-only MCP bridge: [`docs/API-MCP.md`](docs/API-MCP.md). Rebuild and verify: [`docs/CONSTRUIRE-ET-VERIFIER.md`](docs/CONSTRUIRE-ET-VERIFIER.md).
+- Architecture: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). **File formats, specified independently of the code, with public test vectors**: [`docs/FORMAT-CORTEX.md`](docs/FORMAT-CORTEX.md). Threat model: [`docs/MODELE-DE-MENACE.md`](docs/MODELE-DE-MENACE.md). Read-only MCP bridge: [`docs/API-MCP.md`](docs/API-MCP.md). Rebuild and verify: [`docs/CONSTRUIRE-ET-VERIFIER.md`](docs/CONSTRUIRE-ET-VERIFIER.md). Getting your history (what the importer actually reads): [`docs/GETTING-YOUR-HISTORY.md`](docs/GETTING-YOUR-HISTORY.md).
 - Tests: `node tests/v4/test-import-aide.mjs`, `node tests/v4/test-securite.mjs`, `node tests/v4/test-v403.mjs` (no browser; a GitHub CI workflow is ready in `outils/ci/`, not yet active) and `tests/lancer-tous-les-tests.sh` (real Chromium and Firefox).
 - Python dependency pinned in `requirements.txt`. Reproducible web archive: `python3 outils/construire_web_reproductible.py`.
 

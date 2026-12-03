@@ -10,6 +10,7 @@ Version de **finition** après les relectures de la 4.0.3. Installation par-dess
 - **Accueil encore plus calme** : la ligne technique « aucun lien de manifeste réglé » a disparu de l'accueil (elle reste dans Réglages) ; « Pas encore de base sur cet appareil » ; explication de la sauvegarde plus courte.
 - **DeepSeek** : comme pour ChatGPT, les réponses régénérées ne sont plus perdues : elles sont rangées à part, dans « ↳ branches alternatives ».
 - **Le module expérimental de conférence multi-IA n'est plus dans l'APK ni dans les versions PC officielles.** L'appli ne contient donc plus aucun code qui ouvre ou pilote un site d'IA.
+- **Récupérer tes historiques** : le README et [`EXTRAIRE-SES-HISTORIQUES.md`](EXTRAIRE-SES-HISTORIQUES.md) expliquent, source par source, comment extraire tes conversations (Takeout : une archive par compte Google ; plusieurs comptes dans une même base fusionnent le même jour Gemini ; s'il n'y a pas d'export, un navigateur extérieur, éventuellement avec un assistant). Ce n'est pas une nouvelle fonction de l'importeur, seulement la doc de ce qu'il fait déjà.
 
 ## Si ta base date de la 4.0.0, 4.0.1 ou 4.0.2
 - Elle s'ouvre et se complète sans doublon (règle exacte rôle + date + texte, testée sur une base à anciennes empreintes « fnv: »).

@@ -9,7 +9,7 @@
 - **`outils/cortex_delta.py`** : la base déchiffrée est lue en mémoire (`sqlite3.deserialize`) ; plus jamais de repli sur le dossier temporaire du disque.
 - **Liens externes** : `noopener,noreferrer`.
 - **Aide** : fiches mises à jour (Argon2id, verrouillage automatique, conférence absente des binaires, branches DeepSeek).
-- **Docs** : FORMAT-CORTEX (kdf 2), ARCHITECTURE, MODELE-DE-MENACE, SECURITY, EXPERIMENTAL, README (FR/EN), THIRD-PARTY-NOTICES, `docs/NOTES-DE-VERSION-v4.0.4.md`.
+- **Docs** : FORMAT-CORTEX (kdf 2), ARCHITECTURE, MODELE-DE-MENACE, SECURITY, EXPERIMENTAL, README (FR/EN), THIRD-PARTY-NOTICES, `docs/NOTES-DE-VERSION-v4.0.4.md` ; **récupérer ses historiques** : `docs/EXTRAIRE-SES-HISTORIQUES.md` et `docs/GETTING-YOUR-HISTORY.md` (Takeout multi-comptes, ce que l'importeur lit vraiment, navigateur externe).
 - Tests : `tests/v4/test-v404.mjs` (sans navigateur) et `tests/v3/test-v404-ui.mjs` (navigateur).
 - Version 4.0.4, Android versionCode 43.
 - **Vérifier un APK publié** : `EAI_APK_NON_SIGNE=1 android/construire-apk.sh` (release non signé) + `outils/comparer_apk.py` (même contenu, hors signature) ; mesuré : deux constructions → APK non signé identique octet pour octet, sur une machine.

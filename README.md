@@ -148,23 +148,32 @@ Si tout disparaît, tu réimportes tes exports ; si tu changes d'appareil, tu ro
 
 ## Tu as un assistant IA ?
 
-Un assistant (bot, agent) peut t'aider à demander tes exports et à les ranger ; sur ordinateur, il peut aussi chercher dans ta base en lecture seule via le pont MCP, si tu le branches toi-même. C'est toi qui te connectes aux sites ; ne donne jamais un mot de passe ni ta phrase à une IA. Pas à pas, avec des demandes à copier-coller : [`docs/TUTO-ASSISTANT-IA.md`](docs/TUTO-ASSISTANT-IA.md).
+Un assistant (bot, agent) peut t'aider à demander tes exports et à les ranger ; sur ordinateur, il peut aussi chercher dans ta base en lecture seule via le pont MCP, si tu le branches toi-même. C'est toi qui te connectes aux sites ; ne donne jamais un mot de passe ni ta phrase à une IA. Pas à pas, avec des demandes à copier-coller : [`docs/TUTO-ASSISTANT-IA.md`](docs/TUTO-ASSISTANT-IA.md). S'il n'y a pas d'export officiel, le même type d'assistant — s'il a son propre navigateur — peut t'aider à copier tes conversations déjà ouvertes sur ton compte : voir la section suivante.
 
-## Récupérer tes conversations
+## Récupérer tes historiques
 
-| Service | Où demander l'export | Fichier à importer |
-|---|---|---|
-| Gemini | Google Takeout → « Mon activité » → « Applications Gemini » | le `.zip` Takeout (ou `MonActivité.html` / `.json`) |
-| ChatGPT | Paramètres → Gestion des données → Exporter | le `.zip` reçu par e-mail |
-| Claude | Paramètres → Confidentialité → Exporter les données | le `.zip` reçu par e-mail |
-| Grok | accounts.x.ai → données | le `.zip` (`prod-grok-backend.json`) |
-| Mistral (Le Chat) | admin.mistral.ai → compte → export | le fichier reçu (format non documenté : lecteur générique) |
-| Perplexity | Compte → Détails → Export my data | le `.zip` reçu par e-mail |
-| Copilot | Tableau de bord de confidentialité Microsoft → Copilot → exporter l'historique | le `.csv` |
-| DeepSeek | Site web → Paramètres → Données → Exporter | le `.zip` / `conversations.json` |
-| Autre | copier-coller depuis la page de conversation | zone « Coller une conversation » |
+Le détail, compte par compte et format par format : [`docs/EXTRAIRE-SES-HISTORIQUES.md`](docs/EXTRAIRE-SES-HISTORIQUES.md) (English: [`docs/GETTING-YOUR-HISTORY.md`](docs/GETTING-YOUR-HISTORY.md)). L'Aide et le guide intégrés à l'appli indiquent la date de la dernière vérification des menus (3 décembre 2026).
 
-Les procédures changent souvent : l'Aide et le guide intégrés indiquent la date de la dernière vérification (3 décembre 2026).
+Trois voies, dans cet ordre :
+
+1. **L'export officiel** de chaque service (tableau ci-dessous) : tu le demandes, connecté à ton compte, puis tu déposes le fichier dans « Créer ou compléter ma base ». Tu peux en déposer plusieurs d'un coup.
+2. **Google Takeout**, pour Gemini : une archive **par compte Google** (il n'y a pas d'export unique pour tous tes comptes). Dans l'appli, tout va dans **une seule base** : ce n'est pas des « collections » séparées. Si tu importes deux Takeout de deux comptes dans la même base, l'activité Gemini **du même jour est fusionnée** en une seule conversation (l'identifiant ne porte pas le nom du compte). Pour garder les comptes distincts : une Cortex par compte, que tu rouvres selon le besoin. Voir le doc lié.
+3. **S'il n'y a pas d'export, ou qu'il est incomplet** (par exemple Grok dans l'appli X) : un navigateur **extérieur** à l'appli. Tu copies le texte, tu enregistres la page, ou tu demandes à un assistant qui a son propre ordinateur et son propre navigateur (par exemple Grok Bot) d'ouvrir tes conversations — déjà ouvertes sur **ton** compte — et d'en enregistrer le texte en fichiers. Respecte les conditions d'utilisation de chaque service ; ne donne jamais un mot de passe ni ta phrase à l'outil. Cette voie garde aussi les hésitations et les à-côtés : elephantAI les conserve volontairement, l'intention d'une conversation vit aussi dans ce bruit-là.
+
+| Source | Méthode | Format à déposer | Importé comme |
+|---|---|---|---|
+| Gemini (un compte Google) | Takeout de ce compte | `.zip` Takeout (JSON ou HTML) | Gemini, une conversation **par jour** |
+| Gemini (plusieurs comptes) | un Takeout **par** compte | plusieurs `.zip` | même base : jours identiques fusionnés ; sinon une Cortex par compte |
+| ChatGPT | export officiel | `.zip` / `conversations.json` | une conversation par identifiant (+ branches à part) |
+| Claude | export officiel (site ou bureau, pas l'appli mobile) | `.zip` / `conversations.json` | une conversation par identifiant |
+| Grok (grok.com) | export officiel, accounts.x.ai | `.zip` (`prod-grok-backend.json`) | une conversation par identifiant |
+| DeepSeek | export officiel (site web, pas l'appli mobile) | `.zip` / `conversations.json` | une conversation par identifiant (+ branches à part) |
+| Mistral (Le Chat) | export officiel | JSON ou `.zip` (format non documenté) | lecture générique, sans garantie |
+| Perplexity | export officiel, ou Markdown d'une discussion | `.zip` / JSON / `.md` | lecture générique, sans garantie |
+| Copilot | tableau de bord confidentialité Microsoft (compte **personnel** seulement) | `.csv` | Copilot (environ 18 mois ; pas les comptes travail / école) |
+| Autre, export incomplet, Grok dans l'appli X | navigateur externe (copie, page enregistrée, ou assistant) | texte collé, `.txt`, `.md`, `.html` | l'IA que tu choisis, ou « Autre » |
+
+L'importeur ne lit pas les PDF ni les images (pas d'OCR), ni l'archive d'un compte X. Mistral et Perplexity n'ont pas de format documenté : si le fichier n'est pas reconnu, colle le texte.
 
 ## Confidentialité et responsabilité
 
@@ -190,6 +199,7 @@ Fichiers concernés : `web/conference.js`, `extension/` (voir `docs/EXPERIMENTAL
 ## Pour les développeurs
 
 - Structure : `web/` (appli), `android/` (Capacitor), `windows/src/elephantai_pc.py` (serveur local PC), `core/` + `compiler.py` (outils Python), `extension/` (module conférence, expérimental), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+- **Récupérer ses historiques** (ce que l'importeur lit vraiment) : [`docs/EXTRAIRE-SES-HISTORIQUES.md`](docs/EXTRAIRE-SES-HISTORIQUES.md) (English : [`docs/GETTING-YOUR-HISTORY.md`](docs/GETTING-YOUR-HISTORY.md)).
 - **Formats spécifiés** (lisibles sans ce code, avec vecteurs de test) : [`docs/FORMAT-CORTEX.md`](docs/FORMAT-CORTEX.md). Modèle de menace : [`docs/MODELE-DE-MENACE.md`](docs/MODELE-DE-MENACE.md). Pont MCP : [`docs/API-MCP.md`](docs/API-MCP.md). Reconstruire et vérifier : [`docs/CONSTRUIRE-ET-VERIFIER.md`](docs/CONSTRUIRE-ET-VERIFIER.md). Gouvernance : [`GOVERNANCE.md`](GOVERNANCE.md).
 - Tests : `node tests/v4/test-import-aide.mjs`, `node tests/v4/test-securite.mjs` et `node tests/v4/test-v403.mjs` (sans navigateur ; chiffrement, vecteurs de format, journaux, inventaire réseau, CSP, permissions Android ; CI GitHub prête dans `outils/ci/github-actions-tests.yml`, pas encore active : à copier dans `.github/workflows/`), `tests/lancer-tous-les-tests.sh` (navigateurs réels si le banc est installé : `outils/installer_banc_tests.sh`).
 - Dépendance Python épinglée : `requirements.txt`. Archive web reproductible : `python3 outils/construire_web_reproductible.py`.
