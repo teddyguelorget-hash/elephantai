@@ -1,5 +1,17 @@
 # Journal des versions — elephantAI
 
+## 4.0.3 — préparée, pas encore publiée — réponses aux relectures externes
+- **Premier lancement** : sans base, la barre de recherche, les filtres et les onglets vides sont cachés ; bouton « Essayer avec la base de démo » (conversations inventées, phrase publique, ouverte en mémoire seulement, export refusé).
+- **Création de base** : avertissement « phrase perdue = base illisible » sous le champ, estimation de robustesse de la phrase, conseil d'exporter une sauvegarde chiffrée juste après la création.
+- **Import** (`web/vierge.js`) : une conversation présente deux fois dans un même lot est **fusionnée** (avant : la 2ᵉ occurrence était ignorée) ; doublons reconnus par **comparaison exacte** (rôle, date, texte) au lieu d'une empreinte FNV 32 bits ; colonne `sha256` = vrai SHA-256 ; **bornes zip** (20 000 entrées, 256 Mo par entrée, 1 Go au total) ; chaque fichier sans résultat reçoit une **cause** (fichier Cortex déposé au mauvais endroit, PDF, image, JSON tronqué, HTML non reconnu…) ; messages au rôle inconnu signalés.
+- **Sécurité** : CSP sans `unsafe-eval` (`wasm-unsafe-eval` suffit) ; serveur PC : Origin acceptée seulement si c'est l'appli elle-même (même port) ; routes v3 inutilisées retirées (`/api/reglages`, `/api/demande-collecte`).
+- **Android** : conversion base64 par morceaux (moins de pic mémoire à l'enregistrement).
+- **Formats spécifiés** indépendamment du code (`docs/FORMAT-CORTEX.md`) avec **vecteurs de test publics** vérifiés en Python et en JavaScript.
+- **CI GitHub active** (`.github/workflows/tests.yml`), `requirements.txt` épinglé, **archive web reproductible** (`outils/construire_web_reproductible.py`), `.zenodo.json` (licence `agpl-3.0-only`).
+- **Docs** : modèle de menace, contrat du pont MCP, construire et vérifier, gouvernance, README anglais, ARCHITECTURE à jour ; textes de l'extension passés en v4.
+- Tests : `test-v403.mjs` (sans navigateur) et `test-v403-ui.mjs` (navigateur), compléments serveur et sécurité.
+- Rappel : la 4.0.2 **est publiée** (Release GitHub + Zenodo, DOI 10.5281/zenodo.24767700).
+
 ## 4.0.2 — 3 décembre 2026 — accueil plus clair pour un nouvel utilisateur
 - **Écran d'accueil** : quand l'appareil n'a encore aucune base, le bloc « Ouvrir Cortex » (« Mettre à jour / importer Cortex »,
   « Choisir depuis Drive / Fichiers », « Autre méthode ») est **replié** derrière un bouton « J'ai déjà une sauvegarde Cortex »

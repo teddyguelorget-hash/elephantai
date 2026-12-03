@@ -32,3 +32,6 @@ Un canal séparé est donc le [README sur `main`](../README.md#vérifier-les-fic
 Les commandes de vérification (`git tag -v` / `gpg --verify`, `sha256sum -c`, `apksigner verify --print-certs`) sont dans ce même README. Détails de la clé APK : [`ANDROID-CLE-DE-SIGNATURE.md`](ANDROID-CLE-DE-SIGNATURE.md).
 
 D'autres canaux (clé GPG ajoutée au profil GitHub pour le badge « Verified », publication sur [keys.openpgp.org](https://keys.openpgp.org), mention dans la description Zenodo) renforcent encore l'ancrage quand ils sont en place ; leur état n'est pas garanti par ce fichier.
+
+## Depuis 4.0.3 : archive web reproductible
+L'archive de l'application web (`web/` + licences) se reconstruit **bit à bit** depuis un tag : `python3 outils/construire_web_reproductible.py` (méthode et limites : [`CONSTRUIRE-ET-VERIFIER.md`](CONSTRUIRE-ET-VERIFIER.md)). L'APK et les exécutables Windows/Linux ne le sont pas encore : pour eux, la preuve reste la signature et les empreintes publiées.

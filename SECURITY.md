@@ -28,10 +28,11 @@ Engagement : accusé de réception sous 7 jours, puis correctif ou explication. 
 ## Hors périmètre
 
 - Les conditions d'utilisation des services d'IA tiers vis-à-vis du module **expérimental** « conférence multi-IA » (voir `docs/EXPERIMENTAL.md`).
-- Une phrase secrète faible choisie par l'utilisateur, ou un appareil déjà compromis.
+- Une phrase secrète faible choisie par l'utilisateur, ou un appareil déjà compromis. Détail : [`docs/MODELE-DE-MENACE.md`](docs/MODELE-DE-MENACE.md).
 
 ## Vérifier un binaire officiel
 
-- **APK Android** : `apksigner verify --print-certs elephantAI-v4.0.0-release.apk`. Empreinte SHA-256 du certificat officiel :
+- **APK Android** : `apksigner verify --print-certs elephantAI-v4.0.x-release.apk` (le nom du fichier de ta version). Empreinte SHA-256 du certificat officiel :
   `A4:EB:DF:45:78:61:DF:3B:14:77:BF:51:81:82:11:58:49:F4:35:E3:F1:FD:4F:BC:91:FB:19:4E:6F:D3:97:4C`
 - **Tous les fichiers** : `sha256sum -c SHA256SUMS.txt` (fichier joint à chaque Release).
+- **Archive web** : reproductible depuis le tag, voir [`docs/CONSTRUIRE-ET-VERIFIER.md`](docs/CONSTRUIRE-ET-VERIFIER.md).

@@ -1,6 +1,13 @@
-# Architecture elephantAI (base 3.0.1)
+<!-- SPDX-License-Identifier: AGPL-3.0-only — Copyright (c) 2025-2026 Teddy Guelorget -->
+# Architecture elephantAI (v4, à jour pour 4.0.3)
 
-Vue d'ensemble détaillée et historique : document interne non publié. Ce document est le plan pour s'y retrouver vite.
+Ce document est le plan pour s'y retrouver vite. Les formats sont spécifiés à part, indépendamment du code : [`FORMAT-CORTEX.md`](FORMAT-CORTEX.md).
+Voir aussi : [`MODELE-DE-MENACE.md`](MODELE-DE-MENACE.md), [`API-MCP.md`](API-MCP.md), [`CONSTRUIRE-ET-VERIFIER.md`](CONSTRUIRE-ET-VERIFIER.md), [`../GOVERNANCE.md`](../GOVERNANCE.md).
+
+## 0. Ce qui porte le projet, et ce qui est accessoire
+- **Le noyau** (la vraie valeur, engagement de stabilité) : les **formats** (pivot `.jsonl`, base SQLite + FTS5, conteneur chiffré `ELEAIM2`/`ELEAID2`), l'**import d'exports officiels** (`web/vierge.js`, `compiler.py`), la **recherche locale**, le **pont MCP en lecture seule**. Il tient dans `core/`, `compiler.py`, `web/vierge.js`, `web/delta.js` et la partie chiffrement/recherche de `web/app.js`.
+- **Les transports et emballages** (remplaçables) : Android (Capacitor), serveur PC, lanceur Windows, extension de navigateur.
+- **L'expérimental** (coupé par défaut, peut disparaître) : conférence multi-IA (`conference.js`, `sites.js`, `extension/`), « trompe », onglet Améliorations.
 
 ## 1. Flux de données
 ```
@@ -22,12 +29,12 @@ cortex.sqlite (FTS5)  →  gzip  →  AES-256-GCM (clé = PBKDF2-SHA256(phrase, 
 - **Schéma SQLite** (`compiler.py`) : `info`, `ia`, `conversations`, `messages` (`raw_text` jamais modifié, `sha256`, `version`), `msg_fts` (FTS5, `unicode61 remove_diacritics`, compatible sql.js 3.33 : pas de STRICT ni JSON1), `asr` (corrections de dictée), `medias`, `termes`, `titres`.
 - **Format pivot** (une conversation = un `.jsonl`) : 1ʳᵉ ligne `{"type":"entete","conv_id","source_ai","titre","date_debut","date_fin","statut_horodatage",…}`, puis des lignes `{"type":"message","ordre","role":"user|assistant","auteur","ts_paris","raw_text","sha256"}` ; une ligne `{"type":"correction","corrige_ordre",…}` ajoute une version sans effacer l'ancienne. Exemples : `tests/data/*.jsonl`. Identifiants d'IA : `eai2.IA_LABELS` (en ajouter un = une entrée).
 
-## 2. Couches du code (``)
+## 2. Couches du code
 | Couche | Où | Rôle |
 |---|---|---|
 | Appli web | `web/` | Un module = un fichier. `config.js` (réglages/interrupteurs/ordre), `app.js` (écrans communs), `import-cortex.js` + `delta.js` (import/correctif), `vierge.js` (construire une base depuis des exports), `conference.js` (chat multi-IA + validation), `trompe.js` (analyse, zéro IA), `comptes.js` (« Mes comptes »), `sites.js` (registre des sélecteurs des IA), `pont.js` (appli↔extension), `journal.js` (journal append-only), `uia-adapter.js` (IA locale), `clavier.js` (bug clavier Android), `ameliorations.js` (propositions d'amélioration locales) |
 | Extension | `extension/src/` + `construire.mjs` | `bg-core.js` (jetons de validation, onglets, routage), `engine.js` (content script : session → saisie → envoi → lecture → fin de génération), `app-bridge.js`, popup/options (`sites.js` vient de `web/` à la construction). `node extension/construire.mjs` génère `paquet-firefox-mv2/` (MV2, Firefox/Firefox Android) et `paquet-chromium-mv3/` (MV3), chacun avec une copie `app/` de `web/` |
-| Serveur local | `windows/src/elephantai_pc.py` | HTTP standard-Python sur 127.0.0.1 : sert `web/`, importe la Cortex (jusqu'à 700 Mo sur `/api/importer`), journal, relais par fichiers, anti-rebinding (Host/Origin) |
+| Serveur local | `windows/src/elephantai_pc.py` | HTTP standard-Python sur 127.0.0.1 : sert `web/`, importe la Cortex (jusqu'à 700 Mo sur `/api/importer`), journal, relais par fichiers, anti-rebinding (Host ; Origin = l'appli elle-même, même port, depuis 4.0.3). Routes v3 du collecteur retirées en 4.0.3 |
 | Android | `android/source` (Capacitor) | WebView + plugin natif `SelecteurDocument` (sélecteur de documents) ; `MainActivity` gère le clavier (IME insets) |
 | Noyau Cortex | `core/eai2.py`, `compiler.py`, `mcp_pont.py`, `outils/cortex_delta.py` | chiffrement, pivot, compilation, pont MCP, correctifs |
 | Outils | `outils/` | `appliquer_version.py`, `patch_source.py`, `construire_source_complet.py`, `fabriquer_cortex_demo.py`, `scanner_secrets.py`, `installer_banc_tests.sh`, `importer_journal_conference.py` |
@@ -36,7 +43,10 @@ cortex.sqlite (FTS5)  →  gzip  →  AES-256-GCM (clé = PBKDF2-SHA256(phrase, 
 ## 3. Modèle de sécurité (à préserver)
 - **Aucune phrase/Cortex/clé** dans le code ou sur le réseau ; déchiffrement local ; phrase jamais écrite sur disque (les outils la lisent dans `ELEPHANTAI_PHRASE`).
 - **Rien ne part vers une IA sans validation humaine** : carte avec le texte exact → clic ; l'extension exige un **jeton à usage unique** (5 min) lié au hash du texte et du destinataire ; mode automatique facultatif, plafonné, off par défaut.
-- Le serveur local n'écoute que sur 127.0.0.1 et refuse les Host/Origin non locaux ; traversée de chemin refusée (testé).
+- Le serveur local n'écoute que sur 127.0.0.1, refuse les Host non locaux et toute Origin autre que l'appli elle-même (même port) ; traversée de chemin refusée (testé).
+- **Import (4.0.3)** : aucun réseau ; zip borné (20 000 entrées, 256 Mo par entrée, 1 Go au total, décompression arrêtée au-delà) ; une conversation vue deux fois dans un lot est fusionnée ; doublons reconnus par comparaison exacte ; chaque fichier sans résultat reçoit une cause (Cortex, PDF, image, JSON tronqué…).
+- **CSP (4.0.3)** : `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'` (plus de `unsafe-eval` ; `unsafe-inline` reste nécessaire au pont Capacitor injecté dans la page Android).
+- **Démo intégrée (4.0.3)** : `web/DEMO/` (conversations inventées, phrase publique), ouverte en mémoire seulement ; rien n'est enregistré.
 - « Améliorations » : observations locales (type, fichier/ligne, durée…), **jamais** de contenu de conversation, de phrase ni d'URL ; aucun envoi réseau.
 - Pas de mot de passe de compte stocké : l'utilisateur est connecté dans son propre navigateur.
 
@@ -50,7 +60,7 @@ Elle est **isolée de toute ancienne version** : identifiant Android `org.elepha
 - **Un transport d'envoi** (comme l'adaptateur d'IA locale) : voir `uia/CONTRAT-ADAPTATEUR-UIA.md` + `uia_exemple_serveur.py`.
 
 ## 6. Tests
-`./construire.sh tests` lance : `tests/v4/test-import-aide.mjs` (sans navigateur), puis `test-unitaires`, `test-serveur`, `test-v301`, `test-v4-ui`, `test-chromium-mv3`, `test-firefox-mv2`. Les rapports JSON vont dans `/tmp/eai4-rapports/`, les captures dans `/tmp/eai4-captures/` (`EAI_CAPTURES=`). Tout est fait sur de fausses IA et des Cortex fictives. `test-livraison` (contrôle des paquets finaux de l'auteur d'origine) n'est pas inclus : il dépend des paquets construits.
+`tests/lancer-tous-les-tests.sh` (ou `./construire.sh tests`) lance : sans navigateur `tests/v4/test-import-aide.mjs`, `test-securite.mjs`, `test-v403.mjs` (aussi dans la CI GitHub, `.github/workflows/tests.yml`), puis dans de vrais navigateurs `test-unitaires`, `test-serveur`, `test-v301`, `test-v4-ui`, `test-v403-ui`, `test-chromium-mv3`, `test-firefox-mv2`. Les rapports JSON vont dans `/tmp/eai4-rapports/`, les captures dans `/tmp/eai4-captures/` (`EAI_CAPTURES=`). Tout est fait sur de fausses IA et des Cortex fictives. `test-livraison` (contrôle des paquets finaux de l'auteur d'origine) n'est pas inclus : il dépend des paquets construits.
 
 ## 7. Ce qui n'est pas dans cette base (volontairement)
 Cortex, phrases, clés, paquets binaires (APK, zip Windows, tar Linux, zips d'extension : à reconstruire), scripts d'ingestion et de collecte personnels de l'auteur d'origine (`ingest.py`, `collecteur.py`), tests de recette sur données réelles, sauvegardes, travail en cours d'autres chantiers (canal de pilotage à distance).

@@ -1,12 +1,14 @@
 # elephantAI v4
 
+*English: [README.en.md](README.en.md).*
+
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24766175.svg)](https://doi.org/10.5281/zenodo.24766175)
 
 **Ta mémoire de conversations avec les IA, sur ton appareil, hors ligne et chiffrée.**
 
 elephantAI rassemble dans une seule base locale (« Cortex ») les conversations que tu as eues avec différentes IA (Gemini, ChatGPT, Claude, Grok, Mistral, Perplexity, Copilot, DeepSeek…), à partir des **exports officiels** que chaque service te donne, ou d'un simple **copier-coller**. Tu peux ensuite tout rechercher en quelques millisecondes, sans connexion.
 
-La version 4.0.0 est la **première base publique** du projet : elle est livrée **vide**, sans aucune donnée, et se remplit avec TES exports. Version actuelle : **4.0.2** (accueil plus clair pour un nouvel utilisateur, voir [`CHANGELOG.md`](CHANGELOG.md)).
+La version 4.0.0 est la **première base publique** du projet : elle est livrée **vide**, sans aucune donnée, et se remplit avec TES exports. Dernière version publiée : **4.0.2** (accueil plus clair pour un nouvel utilisateur). Version **4.0.3 en préparation** dans ce code (démo intégrée, import plus sûr, CI, formats spécifiés) : voir [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Ce que fait la v4
 
@@ -14,7 +16,8 @@ La version 4.0.0 est la **première base publique** du projet : elle est livrée
 - **Guide d'export pas à pas** pour chaque IA, avec ce qu'il faut faire quand un service ne propose pas d'export (copier-coller).
 - **Importateur local** : fichiers `.zip`, `.json`, `.html`, `.csv`, `.txt`/`.md`, ou texte collé. Formats reconnus : Google Takeout « Mon activité » Gemini (JSON et HTML), ChatGPT, Claude, Grok, DeepSeek, Perplexity, Mistral, Copilot (CSV), plus un lecteur générique pour les JSON inconnus.
 - **Base chiffrée** : SQLite + recherche plein texte FTS5, compressée puis chiffrée en AES-256-GCM (clé dérivée de ta phrase secrète, PBKDF2-SHA256, 600 000 itérations ; sel et nonce aléatoires neufs à chaque enregistrement ; en-tête versionné `ELEAIM2` authentifié, prêt pour une migration future du KDF ; les bases `ELEAIM1` existantes restent lisibles). La phrase n'est jamais enregistrée ni journalisée.
-- **Ajout sans doublon** : tu peux réimporter un export plus récent, seuls les nouveaux messages sont ajoutés.
+- **Ajout sans doublon** : tu peux réimporter un export plus récent, seuls les nouveaux messages sont ajoutés (comparaison exacte, aucune empreinte courte).
+- **Démo intégrée** : « Essayer avec la base de démo » ouvre des conversations inventées (phrase publique), en mémoire seulement, pour voir l'appli avant d'importer quoi que ce soit.
 - **Sauvegarde** : « Exporter ma base chiffrée » (Réglages) produit un fichier chiffré que tu ranges où tu veux (carte SD, clé USB, ton propre cloud).
 - **Zéro connexion sortante par défaut, vérifiable** : le cœur de l'appli (import, index, recherche, aide) ne contient aucun code réseau. Les seules connexions possibles sont listées et justifiées une par une dans `tests/v4/test-securite.mjs` (le test échoue si une nouvelle apparaît) et bornées par la CSP de `web/index.html` : l'appli elle-même, `127.0.0.1` (serveur local PC) et, **seulement si tu colles un lien Google Drive**, le téléchargement de TON fichier chiffré. Sur Android, la permission INTERNET sert uniquement à ce téléchargement à la demande.
 - **Module « conférence multi-IA » (expérimental)**, facultatif, séparé et **désactivé par défaut** (Réglages). Il n'envoie jamais rien sans un clic de validation de ta part. Voir ci-dessous.
@@ -170,10 +173,12 @@ Fichiers concernés : `web/conference.js`, `extension/` (voir `docs/EXPERIMENTAL
 
 ## Pour les développeurs
 
-- Structure : `web/` (appli), `android/` (Capacitor), `windows/src/elephantai_pc.py` (serveur local PC), `core/` + `compiler.py` (outils Python), `extension/` (module conférence, expérimental), `docs/ARCHITECTURE.md`.
-- Tests : `node tests/v4/test-import-aide.mjs` et `node tests/v4/test-securite.mjs` (sans navigateur ; chiffrement, journaux, inventaire réseau, CSP, permissions Android), `tests/lancer-tous-les-tests.sh` (navigateurs réels si le banc est installé : `outils/installer_banc_tests.sh`).
+- Structure : `web/` (appli), `android/` (Capacitor), `windows/src/elephantai_pc.py` (serveur local PC), `core/` + `compiler.py` (outils Python), `extension/` (module conférence, expérimental), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+- **Formats spécifiés** (lisibles sans ce code, avec vecteurs de test) : [`docs/FORMAT-CORTEX.md`](docs/FORMAT-CORTEX.md). Modèle de menace : [`docs/MODELE-DE-MENACE.md`](docs/MODELE-DE-MENACE.md). Pont MCP : [`docs/API-MCP.md`](docs/API-MCP.md). Reconstruire et vérifier : [`docs/CONSTRUIRE-ET-VERIFIER.md`](docs/CONSTRUIRE-ET-VERIFIER.md). Gouvernance : [`GOVERNANCE.md`](GOVERNANCE.md).
+- Tests : `node tests/v4/test-import-aide.mjs`, `node tests/v4/test-securite.mjs` et `node tests/v4/test-v403.mjs` (sans navigateur ; chiffrement, vecteurs de format, journaux, inventaire réseau, CSP, permissions Android ; lancés aussi par la CI GitHub `.github/workflows/tests.yml`), `tests/lancer-tous-les-tests.sh` (navigateurs réels si le banc est installé : `outils/installer_banc_tests.sh`).
+- Dépendance Python épinglée : `requirements.txt`. Archive web reproductible : `python3 outils/construire_web_reproductible.py`.
 - Exemples d'exports **fictifs** pour chaque format : `tests/data/exports-exemples/`.
-- Base de démo fictive : `DEMO/cortex-demo/` (phrase publique dans `PHRASE-DEMO.txt`).
+- Base de démo fictive : `DEMO/cortex-demo/` et, intégrée à l'appli, `web/DEMO/` (phrase publique dans `PHRASE-DEMO.txt`).
 - Scan de secrets : `python3 outils/scanner_secrets.py` (et `gitleaks detect --no-git --source .`).
 - Ne versionne jamais de données personnelles : `.gitignore` exclut bases, index, exports et clés.
 
