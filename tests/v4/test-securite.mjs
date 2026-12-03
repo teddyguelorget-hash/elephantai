@@ -92,7 +92,7 @@ const MOTIFS = { fetch: /\bfetch\s*\(/g, XMLHttpRequest: /\bXMLHttpRequest\b/g, 
   urllib: /\burllib\.request\b|\burlopen\s*\(/g, "http.client": /\bhttp\.client\b/g, requests: /^\s*import requests|^\s*from requests\b/gm, socket: /\bsocket\.(?:socket|create_connection)\s*\(/g };
 // fichier|motif → [nombre exact, justification]. Toutes les adresses sont soit l'appli elle-même ('self' / 127.0.0.1), soit bornées par la CSP.
 const AUTORISES = {
-  "web/app.js|fetch": [9, "API du serveur local PC (/api/etat, /api/cortex, /api/maj, /api/arret, /api/revenir), edition.json, fichier choisi (Capacitor.convertFileSrc), et téléchargement d'une Cortex depuis un lien Drive collé par l'utilisateur (CSP : drive.usercontent.google.com)"],
+  "web/app.js|fetch": [10, "API du serveur local PC (/api/etat, /api/cortex, /api/maj, /api/arret, /api/revenir), edition.json, fichier choisi (Capacitor.convertFileSrc), téléchargement d'une Cortex depuis un lien Drive collé par l'utilisateur (CSP : drive.usercontent.google.com), et (4.0.3) lecture de la démo fictive DEMO/cortex.sqlite.gz.enc livrée avec l'appli ('self')"],
   "web/delta.js|fetch": [1, "POST /api/importer sur le serveur local PC (127.0.0.1)"],
   "web/import-cortex.js|fetch": [2, "POST /api/importer (PC, 127.0.0.1) ; lecture du fichier choisi via Capacitor.convertFileSrc (Android, local)"],
   "web/journal.js|fetch": [1, "copie du journal de conférence sur le disque du PC (127.0.0.1)"],
@@ -118,6 +118,10 @@ const CONNECT = ["'self'", "data:", "blob:", "http://127.0.0.1:*", "http://local
 ok("CSP : connect-src limité à l'appli, 127.0.0.1 et au téléchargement Drive", JSON.stringify([...(dir["connect-src"] || [])].sort()) === JSON.stringify([...CONNECT].sort()), (dir["connect-src"] || []).join(" "));
 ok("CSP : aucun joker réseau (https:, http:, *) dans connect-src / img-src / default-src", !["connect-src", "img-src", "default-src"].some((k) => (dir[k] || []).some((v) => ["https:", "http:", "*", "wss:", "ws:"].includes(v))), csp);
 ok("CSP : object-src 'none'", (dir["object-src"] || []).join(" ") === "'none'");
+// v4.0.3 : 'unsafe-eval' retiré (sql.js n'en a pas besoin : seulement 'wasm-unsafe-eval') ; script-src explicite.
+// 'unsafe-inline' reste pour les scripts : le pont Capacitor (Android) est injecté en ligne dans la page.
+ok("CSP : aucun 'unsafe-eval' (4.0.3)", !csp.includes("'unsafe-eval'"), csp);
+ok("CSP : script-src explicite, limité à l'appli (+ wasm)", JSON.stringify(dir["script-src"] || []) === JSON.stringify(["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'"]), (dir["script-src"] || []).join(" "));
 // Android
 const man = fs.readFileSync(R + "/android/source/android/app/src/main/AndroidManifest.xml", "utf8").replace(/<!--[\s\S]*?-->/g, "");
 const perms = [...man.matchAll(/uses-permission[^>]*android:name="([^"]+)"/g)].map((m) => m[1]);

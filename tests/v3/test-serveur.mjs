@@ -27,6 +27,10 @@ try {
   const fh = await new Promise((res) => { import("node:http").then(({ default: http }) => { const r = http.request({ host: "127.0.0.1", port, path: "/api/etat", headers: { Host: "evil.example.com" } }, (x) => res(x.statusCode)); r.end(); }); });
   ok("anti-rebinding : en-tête Host étranger refusé (403)", fh === 403, fh);
   ok("anti-CSRF : Origin d'un autre site refusée (403)", (await post("/api/journal", { conv_id: "x", ligne: {} }, { Origin: "https://evil.example" })).status === 403);
+  { const port = Number(new URL(U).port), autre = port === 65000 ? 65001 : 65000;
+    ok("anti-CSRF (4.0.3) : page locale servie sur un AUTRE port refusée (403)", (await post("/api/journal", { conv_id: "x", ligne: {} }, { Origin: "http://127.0.0.1:" + autre })).status === 403);
+    ok("anti-CSRF (4.0.3) : Origin de l'appli elle-même acceptée", (await post("/api/journal", { conv_id: "conf-test-origine", entete: { type: "entete" }, ligne: { type: "message", ordre: 0, raw_text: "o" } }, { Origin: "http://127.0.0.1:" + port })).ok);
+    ok("routes v3 retirées (4.0.3) : /api/reglages et /api/demande-collecte → 404", (await post("/api/reglages", {})).status === 404 && (await post("/api/demande-collecte", {})).status === 404); }
   ok("corps trop gros refusé (413)", (await fetch(U + "/api/journal", { method: "POST", headers: { "Content-Length": String(9 * 1024 * 1024) }, body: "x" }).then((r) => r.status).catch(() => 413)) === 413);
 } catch (x) { ok("exécution sans exception", false, x.stack); }
 finally { p.kill(); }
