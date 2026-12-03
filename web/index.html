@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' 'unsafe-eval' data: blob:; connect-src 'self' data: blob: http://127.0.0.1:* http://localhost:* https://drive.usercontent.google.com https://*.googleusercontent.com; frame-src https://drive.google.com https://docs.google.com; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' data: blob: http://127.0.0.1:* http://localhost:* https://drive.usercontent.google.com https://*.googleusercontent.com; frame-src https://drive.google.com https://docs.google.com; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>elephantAI v4</title>
 <meta name="elephantai-app" content="4.0.2">
 <meta name="theme-color" content="#05070c">
@@ -118,6 +118,7 @@
         <p class="import-actions"><button type="button" id="btnVierge">Créer ou compléter ma base</button>
           <button type="button" id="btnGuide" class="secondaire">Guide d'import (Takeout, ChatGPT…)</button>
           <button type="button" id="btnAide2" class="secondaire">Aide</button></p>
+        <p class="meta">Pas encore d'export sous la main ? <button type="button" id="btnDemo" class="lien">Essayer avec une base de démonstration (conversations inventées)</button> — elle s'ouvre en mémoire seulement : rien n'est enregistré.</p>
       </div>
       <hr>
       <div id="cortexRepli" hidden>
@@ -213,6 +214,8 @@
       <div id="vModeCreer">
         <h3>1. Choisis la phrase de ta nouvelle base</h3>
         <input id="vP1" type="password" placeholder="Nouvelle phrase (8 caractères ou plus)" autocomplete="new-password"> <input id="vP2" type="password" placeholder="Répète la phrase" autocomplete="new-password">
+        <p id="vForce" class="meta force" aria-live="polite"></p>
+        <p class="avert" id="vAvert"><b>Note ta phrase dans un endroit sûr.</b> Elle n'est enregistrée nulle part : si tu l'oublies, ta base est <b>définitivement illisible</b>, et personne (pas même l'auteur d'elephantAI) ne peut la récupérer.</p>
       </div>
       <div id="vModeAjouter" hidden>
         <h3>1. Tape la phrase de ta base</h3>

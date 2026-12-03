@@ -194,6 +194,24 @@ async function demarrer() {
 // v4.0.2 : sans base sur l'appareil, le bloc « Ouvrir Cortex » est replié derrière « J'ai déjà une sauvegarde Cortex »
 // (un nouvel utilisateur n'a pas encore de fichier Cortex : il passe par « Créer ou compléter ma base »). Avec une base : affiché comme avant.
 let cortexDeplie = false;
+// v4.0.3 : base de DÉMONSTRATION fictive (web/DEMO/), ouverte en mémoire seulement : rien n'est enregistré, rien n'est remplacé.
+// La phrase de démo est PUBLIQUE (DEMO/cortex-demo/PHRASE-DEMO.txt) : elle ne protège que des conversations inventées.
+const PHRASE_DEMO = "phrase-de-demo-elephantai-publique";
+let enDemo = false;
+async function ouvrirDemo() {
+  $("#ouvrirErreur").textContent = ""; $("#etat").textContent = "Ouverture de la démo fictive…";
+  try {
+    const r = await fetch("DEMO/cortex.sqlite.gz.enc", { cache: "no-store" }); if (!r.ok) throw new Error("fichier de démo absent de cette édition");
+    const buf = await r.arrayBuffer(); if (!estCortex(buf)) throw new Error("fichier de démo illisible");
+    if (!SQL) SQL = await initSqlJs({ locateFile: (f) => f });
+    const d = new SQL.Database(new Uint8Array(await dechiffrer(buf, PHRASE_DEMO)));
+    if (db) db.close(); db = d; enDemo = true;
+    IAS = qa("SELECT id, label, nb_conversations, nb_messages, premiere, derniere FROM ia ORDER BY nb_messages DESC");
+    journal("ouverture", { base: "demo" });
+    apresOuverture();
+    toast("Démo fictive ouverte : essaie « pain perdu ». Rien n'est enregistré ; 🔒 pour la refermer.", 5000);
+  } catch (e) { $("#etat").textContent = "Pas encore de Cortex sur cet appareil."; $("#ouvrirErreur").textContent = "Démo indisponible : " + (e.message || e); }
+}
 function replierCortex(aUneBase) {
   const ouvert = aUneBase || cortexDeplie;
   $("#cortexRepli").hidden = aUneBase;
@@ -220,7 +238,7 @@ async function ouvrir(phrase) {
   let rapportDelta = null;
   try { rapportDelta = await Delta.appliquerEnAttente(d, phrase); } catch (e) { $("#ouvrirErreur").textContent = "Correctif de Cortex non appliqué : " + (e.message || e); }
   if (db) db.close();
-  db = d; fin();
+  db = d; enDemo = false; fin();
   if (rapportDelta && rapportDelta.msgs) toast("Correctif de Cortex appliqué : +" + rapportDelta.msgs + " message(s), +" + rapportDelta.convs + " conversation(s).", 5000);
   IAS = qa("SELECT id, label, nb_conversations, nb_messages, premiere, derniere FROM ia ORDER BY nb_messages DESC");
   journal("ouverture", { base });
@@ -229,7 +247,7 @@ async function ouvrir(phrase) {
 
 function apresOuverture() {
   const nb = q1("SELECT valeur v FROM info WHERE cle='nb_messages'"), fab = q1("SELECT valeur v FROM info WHERE cle='fabrique_le'");
-  $("#etat").textContent = base === "vierge" ? "Base vierge ouverte" : "Cortex ouvert";
+  $("#etat").textContent = enDemo ? "Démo fictive ouverte (rien n'est enregistré)" : base === "vierge" ? "Base vierge ouverte" : "Cortex ouvert";
   $("#etatDetail").textContent = `${Number(nb ? nb.v : 0).toLocaleString("fr-FR")} messages · ${IAS.length} sources${fab ? " · " + dateFr(fab.v) : ""}`;
   $("#btnVerrou").hidden = false; aCherche = false;
   const r = reglages();
@@ -379,7 +397,7 @@ function vueIA() {
   $("#iaListe").innerHTML = IAS.map((i) => {
     const jours = i.derniere ? Math.floor((auj - new Date(i.derniere)) / 86400000) : null;
     return `<div class="carte iacarte" data-ia="${esc(i.id)}"><b>${esc(i.label)}</b><div class="meta">${i.nb_conversations} conversations · ${i.nb_messages.toLocaleString("fr-FR")} messages</div>
-    <div class="meta">du ${esc(dateFr(i.premiere))}<br>au ${esc(dateFr(i.derniere))}</div>${jours !== null && jours > 7 && i.id !== "documents" ? `<div class="alerte">⚠ rien de nouveau depuis ${jours} jours : demande une collecte (Réglages)</div>` : ""}</div>`;
+    <div class="meta">du ${esc(dateFr(i.premiere))}<br>au ${esc(dateFr(i.derniere))}</div>${jours !== null && jours > 7 && i.id !== "documents" ? `<div class="alerte">⚠ rien de nouveau depuis ${jours} jours : refais un export de cette IA puis « Créer ou compléter ma base »</div>` : ""}</div>`;
   }).join("");
 }
 function listeConvs(ia, filtre = "", page = 0) {
@@ -451,16 +469,18 @@ function appliquerConference() {
   $$('#onglets [data-v="comptes"], #onglets [data-v="journal"]').forEach((b) => (b.hidden = !oui));
   if (!oui && Conference.mode() === "conference") Conference.setMode("recherche", true);
 }
+// v4.0.3 : base64 par morceaux (multiples de 3 octets) — plus de grande chaîne binaire intermédiaire avant btoa (moins de mémoire sur Android)
+function base64De(u) { const parts = []; for (let i = 0; i < u.length; i += 0xC000) parts.push(btoa(String.fromCharCode.apply(null, u.subarray(i, i + 0xC000)))); return parts.join(""); }
 // v4 : exporter la base chiffrée (sauvegarde sur Drive, clé USB, carte SD…) — le fichier reste chiffré, rien n'est envoyé
 async function exporterBase() {
   const m = (x) => ($("#rExpMsg").textContent = x);
+  if (enDemo) return m("La base de démonstration est fictive : il n'y a rien à exporter. Referme-la (🔒) puis crée ta base.");
   let buf = base === "vierge" ? await idbGet("vierge") : PC ? await fetch("/api/cortex", { cache: "no-store" }).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null) : await idbGet("cortex");
   if (!buf) return m("Aucune base à exporter sur cet appareil.");
   const nom = "cortex-" + jourParis() + ".sqlite.gz.enc";
   const S = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.SelecteurDocument;
   if (S && S.enregistrer) {
-    const u = new Uint8Array(buf); let bin = ""; for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
-    try { const r = await S.enregistrer({ nom, base64: btoa(bin) }); return m(r && r.ok ? `Base enregistrée (${(r.taille / 1048576).toFixed(1)} Mo).` : "Annulé."); }
+    try { const r = await S.enregistrer({ nom, base64: base64De(new Uint8Array(buf)) }); return m(r && r.ok ? `Base enregistrée (${(r.taille / 1048576).toFixed(1)} Mo).` : "Annulé."); }
     catch (e) { return m("Enregistrement impossible : " + (e.message || e)); }
   }
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([buf], { type: "application/octet-stream" })); a.download = nom;
@@ -476,6 +496,8 @@ function montrer(v, majOnglet = true) {
   const grand = v === "ouvrir" || (v === "recherche" && !aCherche);
   document.body.classList.toggle("grand", grand); document.body.classList.toggle("moyen", v === "ouvrir");
   document.body.classList.toggle("cortex-ouvert", !!db);
+  // v4.0.3 : tant qu'aucune base n'est ouverte, on cache la barre de recherche, les filtres et les vues sans objet (premier lancement épuré)
+  document.body.classList.toggle("sans-base", !db && !conferenceActive());
   if (!db) $("#etatDetail").textContent = "";
   logoLire(grand);
 }
@@ -542,7 +564,8 @@ document.addEventListener("click", async (e) => {
     case "vAjouterCollage": return ajouterCollage();
     case "vChoisirNatif": return choisirExportsNatif();
     case "rExporter": return exporterBase();
-    case "btnVerrou": if (db) db.close(); db = null; aCherche = false; $("#btnVerrou").hidden = true; $("#res").innerHTML = ""; return demarrer();
+    case "btnDemo": return ouvrirDemo();
+    case "btnVerrou": if (db) db.close(); db = null; enDemo = false; aCherche = false; $("#btnVerrou").hidden = true; $("#res").innerHTML = ""; return demarrer();
     case "btnVierge": return ouvrirImport();
     case "vAnnuler": return montrer("ouvrir");
     case "vCreer": return creerVierge();
@@ -619,6 +642,17 @@ function ajouterCollage() {
   vCollages.push(...c); $("#vColle").value = ""; $("#vTitre").value = "";
   toast(`Collage ajouté : ${c[0].msgs.length} message(s).`); majPrets();
 }
+// v4.0.3 : indication de robustesse de la phrase (estimation simple et locale : longueur, variété, nombre de mots). Ce n'est
+// qu'une aide : la règle reste « au moins 8 caractères », et une phrase oubliée rend la base illisible pour toujours.
+function robustesse(p) {
+  p = normPhrase(p); if (!p) return { niveau: 0, texte: "" };
+  const classes = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9\s]/].filter((r) => r.test(p)).length, mots = p.split(/\s+/).filter((m) => m.length >= 3).length;
+  const varie = Math.min(1, new Set(p).size / 6); // « aaaaaaaa » ne vaut presque rien
+  const bits = varie * Math.min(p.length * Math.log2([0, 26, 52, 62, 90][classes] || 26), mots >= 4 ? 44 + 11 * (mots - 4) : 999);
+  const niveau = p.length < 8 ? 0 : bits < 40 ? 1 : bits < 60 ? 2 : 3;
+  return { niveau, texte: ["trop courte (8 caractères minimum)", "faible : allonge-la (plusieurs mots)", "moyenne", "bonne"][niveau] };
+}
+function majRobustesse() { const r = robustesse($("#vP1").value), e = $("#vForce"); if (!e) return; e.textContent = r.texte ? "Robustesse : " + r.texte : ""; e.dataset.niveau = r.niveau; }
 async function creerVierge() {
   const J = (t) => ($("#vJournal").textContent += "\n" + t);
   if ($("#vColle").value.trim()) ajouterCollage();
@@ -649,10 +683,12 @@ async function creerVierge() {
     await idbPut("vierge", blob); base = "vierge"; localStorage.setItem("eai4-base", base);
     journal("import_exports", { fichiers: vFichiers.length, collages: vCollages.length, conversations: r.conversations, messages: r.messages, ajout: vModeAjout });
     J((vModeAjout ? "Base complétée" : "Base créée") + ", chiffrée et enregistrée sur cet appareil. Ouverture…");
+    if (!vModeAjout) J("Conseil : fais tout de suite une sauvegarde hors de l'appli — Réglages › « Exporter ma base chiffrée » (si l'appli ou le navigateur est effacé, la base part avec).");
     $("#vP1").value = $("#vP2").value = $("#vPA").value = ""; vFichiers = []; vCollages = [];
     await ouvrir(phrase);
   } catch (x) { J("Erreur : " + (x.message || x)); }
   finally { $("#vCreer").disabled = false; majPrets(); }
 }
 
+$("#vP1").addEventListener("input", majRobustesse);
 demarrer().catch((e) => { $("#etat").textContent = "Erreur au démarrage : " + e.message; montrer("ouvrir"); });

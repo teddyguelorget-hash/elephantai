@@ -1,12 +1,12 @@
 {
  "application": "elephantAI v2",
- "version": "20261202T172945",
- "fabrique_le": "2026-12-02T17:29:45+01:00",
+ "version": "20261203T050418",
+ "fabrique_le": "2026-12-03T05:04:18+01:00",
  "fuseau": "Europe/Paris",
  "fichier": "cortex.sqlite.gz.enc",
- "taille": 7720,
- "sha256": "855d4e4ef418f227809d7d81892d94bb4d33691f088266d756bc0fdee9575e77",
- "format": "ELEAIM1 (sel16|nonce12|AES-256-GCM, PBKDF2-SHA256 600000) + gzip + SQLite FTS5",
+ "taille": 7725,
+ "sha256": "b3efe1b7b1b2c2324f9b95bb659804fb45251345c05d4832f1062f985333849e",
+ "format": "ELEAIM2 (kdf1|iter32|sel16|nonce12|AES-256-GCM+AAD, PBKDF2-SHA256 600000) + gzip + SQLite FTS5",
  "nb_messages": 12,
  "nb_conversations": 4,
  "par_ia": {

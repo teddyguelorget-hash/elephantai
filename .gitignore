@@ -4,7 +4,6 @@ donnees-locales/
 mes-exports/
 exports/
 *.enc
-!DEMO/cortex-demo/cortex.sqlite.gz.enc
 *.eaid
 *.sqlite*
 *.db
@@ -32,3 +31,7 @@ android/source/android/build/
 SOURCE-COMPLET-*.md
 __pycache__/
 *.pyc
+# --- exceptions : Cortex de DÉMONSTRATION fictive (phrase publique ; le scanner de secrets vérifie qu'elles s'ouvrent avec elle)
+# (placées en dernier : sinon « *.sqlite* » ci-dessus les ignore aussi — c'est pourquoi la démo manquait jusqu'à la 4.0.2)
+!DEMO/cortex-demo/cortex.sqlite.gz.enc
+!web/DEMO/cortex.sqlite.gz.enc

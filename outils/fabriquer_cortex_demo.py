@@ -25,5 +25,10 @@ with tempfile.TemporaryDirectory(prefix="eai-demo-") as t:
     for f in ("cortex.sqlite.gz.enc", "manifeste.json"):
         shutil.copy2(d / "publie" / f, sortie / f)
 (sortie / "PHRASE-DEMO.txt").write_text(PHRASE_DEMO + "\n", encoding="utf-8")
+# v4.0.3 : la même démo est livrée DANS l'appli (web/DEMO/) pour le bouton « Essayer avec une base de démonstration » de l'accueil
+if sortie.resolve() == (R / "DEMO" / "cortex-demo").resolve():
+    w = R / "web" / "DEMO"; w.mkdir(exist_ok=True)
+    shutil.copy2(sortie / "cortex.sqlite.gz.enc", w / "cortex.sqlite.gz.enc")
+    (w / "PHRASE-DEMO.txt").write_text(PHRASE_DEMO + "\n", encoding="utf-8")
 m = json.loads((sortie / "manifeste.json").read_text(encoding="utf-8"))
 print(f"Cortex de démo : {sortie} ({m.get('nb_messages')} messages, {m.get('nb_conversations')} conversations) ; phrase de démo dans PHRASE-DEMO.txt")

@@ -147,3 +147,10 @@ input,textarea,select{scroll-margin:12px 0 80px}
 .collage { display: grid; gap: 8px; } .collage textarea { width: 100%; box-sizing: border-box; }
 details.guide summary { cursor: pointer; } details.guide ol { padding-left: 20px; line-height: 1.5; }
 [hidden] { display: none !important; }
+
+/* v4.0.3 : premier lancement épuré — sans base ouverte, pas de barre de recherche, de filtres ni de vues sans objet */
+body.sans-base #barre, body.sans-base #blocOptions, body.sans-base #blocRecents, body.sans-base #blocIdees,
+body.sans-base #onglets [data-v="recherche"], body.sans-base #onglets [data-v="ia"], body.sans-base #onglets [data-v="jour"],
+body.sans-base #onglets [data-v="medias"], body.sans-base #onglets [data-v="ameliorations"] { display: none !important; }
+.avert { border-left: 3px solid #f0b429; background: rgba(240,180,41,.08); padding: 8px 10px; border-radius: 6px; font-size: 13px; margin: 8px 0; }
+.force[data-niveau="0"], .force[data-niveau="1"] { color: var(--ko); } .force[data-niveau="2"] { color: #f0b429; } .force[data-niveau="3"] { color: var(--ok); }
