@@ -179,10 +179,12 @@ async function demarrer() {
   } else info = await verifierMajAndroid();
   const man = PC ? PC.cortex_local : await idbGet("manifeste");
   const blob = PC ? (PC.cortex_local ? true : null) : await obtenirBlob();
-  if (editionVierge && !blob) info = "Aucune base sur cet appareil pour l'instant : c'est normal au premier lancement. Touche « Créer ou compléter ma base » (le bouton « ? » explique tout, même sans connexion).";
+  // une base existe : Cortex importée (Android/PC) OU base fabriquée à partir des exports (« vierge », gardée dans le navigateur, y compris sur PC)
+  const aUneBase = !!blob || (base === "vierge" && !!(await idbGet("vierge")));
+  if (editionVierge && !aUneBase) info = "Aucune base sur cet appareil pour l'instant : c'est normal au premier lancement. Touche « Créer ou compléter ma base » (le bouton « ? » explique tout, même sans connexion).";
   $("#ouvrirInfo").textContent = info + (man && man.fabrique_le ? ` Fabriquée le ${dateFr(man.fabrique_le)}.` : "");
   $("#repliInfo").textContent = info;
-  replierCortex(!!blob);
+  replierCortex(aUneBase);
   $("#formPhrase").hidden = !blob && base !== "vierge";
   $("#etat").textContent = blob ? "Cortex verrouillée : entre ta phrase." : "Pas encore de Cortex sur cet appareil.";
   chips(); montrer(Conference.mode() === "conference" ? "conference" : "ouvrir");
