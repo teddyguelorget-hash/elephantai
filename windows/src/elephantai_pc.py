@@ -143,16 +143,6 @@ def maj_depuis_drive() -> dict:
     return {"ok": True, "version": e["cortex_drive"].get("version")}
 
 
-def deposer_drive(sous: str, nom: str, contenu: dict) -> str | None:
-    d = detecter_drive()
-    if not d:
-        return None
-    cible = d / "collecteur" / sous if sous else d / "collecteur"
-    cible.mkdir(parents=True, exist_ok=True)
-    (cible / nom).write_text(json.dumps(contenu, ensure_ascii=False, indent=1), encoding="utf-8")
-    return str(cible / nom)
-
-
 class Gestion(SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
         super().__init__(*a, directory=str(racine_paquet() / "web"), **k)
@@ -177,7 +167,9 @@ class Gestion(SimpleHTTPRequestHandler):
         if host not in ("127.0.0.1", "localhost", "[::1]"):
             return False
         org = self.headers.get("Origin")
-        if org and not re.match(r"^http://(127\.0\.0\.1|localhost)(:\d+)?$", org):
+        # v4.0.3 : l'Origin doit être CETTE appli (même port), pas n'importe quelle page servie en local sur un autre port
+        port = self.server.server_address[1]
+        if org and not re.match(r"^http://(127\.0\.0\.1|localhost):%d$" % port, org):
             return False
         return True
 
@@ -292,18 +284,6 @@ class Gestion(SimpleHTTPRequestHandler):
                 p.write_bytes(cur)
                 (DONNEES / ("precedent-" + NOM_MANIFESTE)).write_text(json.dumps(curm, ensure_ascii=False), encoding="utf-8")
                 return self._json({"ok": True})
-            if self.path == "/api/reglages":
-                cfg = json.loads(corps or b"{}")
-                c = config()
-                c["collecteur"] = cfg
-                ecrire_config(c)
-                f = deposer_drive("", "collecteur_config.json", cfg) if cfg.get("connexion") == "avec" else None
-                return self._json({"ok": True, "drive": bool(f)})
-            if self.path == "/api/demande-collecte":
-                dem = json.loads(corps or b"{}")
-                nom = f"demande-{datetime.now().strftime('%Y%m%dT%H%M%S')}.json"
-                f = deposer_drive("demandes", nom, dem)
-                return self._json({"ok": True, "drive": bool(f), "fichier": nom})
         except Exception as exc:  # message simple, jamais de secret dedans
             return self._json({"ok": False, "erreur": str(exc)}, 200)
         return self.send_error(404)

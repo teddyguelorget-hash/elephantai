@@ -6,7 +6,7 @@
   python3 outils/scanner_secrets.py [DOSSIER ...] [--noms FICHIER_DE_NOMS] [--binaires]
 
 Cherche : fichiers sensibles (Cortex .enc/.sqlite, clés, keystores, .env, local.properties…), motifs de secrets (clés privées, jetons, mots de passe,
-ELEPHANTAI_PHRASE=valeur), identifiants Drive/webhooks, chemins personnels (/home/<user>, /workspace, gdrive:), adresses e-mail.
+ELEPHANTAI_PHRASE=valeur), identifiants Drive/webhooks, chemins personnels (/home/<user>, /workspace, gdrive:), adresses e-mail (sauf adresses de démonstration et adresse GitHub « noreply », publique par construction).
 --noms : fichier texte (un nom ou motif par ligne, hors dépôt) de noms de personnes à ne jamais laisser dans le code. --binaires : cherche aussi ces noms dans les binaires.
 Code de sortie 1 au moindre doute. Ne publie rien, n'envoie rien, n'affiche jamais le contenu d'un secret (seulement fichier + type)."""
 import re, sys
@@ -24,7 +24,7 @@ SECRETS = {
     "mot de passe en clair": r"(?i)\b(?:password|passwd|mot de passe|storePassword|keyPassword)\s*[:=]\s*[\"'][^\"']{4,}[\"']",
     "identifiant Drive": r"(?:drive\.google\.com/\S*|root-folder-id[ =]+|folders/|[?&]id=)[A-Za-z0-9_-]{25,}",
     "remote Drive": r"\bgdrive:", "chemin personnel": r"(?:/home/(?!user\b|<)[a-z][\w.-]*/|/Users/[A-Za-z][\w.-]*/|C:\\Users\\[A-Za-z][\w.-]*\\|/workspace/)",
-    "e-mail": r"(?<![\w.-])[A-Za-z0-9._%+-]+@(?!(?:example\.(?:com|org)|\w+\.invalid)\b)[A-Za-z0-9.-]+\.[a-z]{2,}\b",
+    "e-mail": r"(?<![\w.-])[A-Za-z0-9._%+-]+@(?!(?:example\.(?:com|org)|\w+\.invalid|users\.noreply\.github\.com)\b)[A-Za-z0-9.-]+\.[a-z]{2,}\b",
 }
 SECRETS = {k: re.compile(v) for k, v in SECRETS.items()}
 
