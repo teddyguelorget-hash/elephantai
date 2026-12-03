@@ -195,6 +195,7 @@ let cortexDeplie = false;
 function replierCortex(aUneBase) {
   const ouvert = aUneBase || cortexDeplie;
   $("#cortexRepli").hidden = aUneBase;
+  $("#ouvrirInfo").hidden = !aUneBase; // sans base, le message d'état est déjà affiché au-dessus du bouton (#repliInfo)
   $("#blocCortex").hidden = !ouvert;
   $("#btnDejaCortex").setAttribute("aria-expanded", ouvert ? "true" : "false");
 }
