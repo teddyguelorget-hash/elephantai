@@ -11,10 +11,15 @@ Version de **finition** après les relectures de la 4.0.3. Installation par-dess
 - **DeepSeek** : comme pour ChatGPT, les réponses régénérées ne sont plus perdues : elles sont rangées à part, dans « ↳ branches alternatives ».
 - **Le module expérimental de conférence multi-IA n'est plus dans l'APK ni dans les versions PC officielles.** L'appli ne contient donc plus aucun code qui ouvre ou pilote un site d'IA.
 
+## Si ta base date de la 4.0.0, 4.0.1 ou 4.0.2
+- Elle s'ouvre et se complète sans doublon (règle exacte rôle + date + texte, testée sur une base à anciennes empreintes « fnv: »).
+- Mais les messages **légitimement répétés** que ces versions avaient fusionnés (« continue », « merci » collés sans date) et les **réponses ChatGPT régénérées** qu'elles avaient mélangées au fil ne reviennent pas tout seuls. Pour les retrouver : crée une **nouvelle** base à partir de tes exports d'origine (c'est pour ça qu'on te conseille de les garder hors ligne), vérifie-la, puis garde-la. L'ancienne reste récupérable une fois (Réglages › « Revenir à la base précédente »).
+
 ## Pour les développeurs et relecteurs
 - Format : `kdf` = 2 (Argon2id, RFC 9106) dans l'en-tête `ELEAIM2` ; paramètres t | p | mémoire (Mio) à la place des itérations, authentifiés (AAD) et bornés **avant** calcul (t 2–10, p 1–4, 19–1024 Mio). Spécification : `docs/FORMAT-CORTEX.md` ; vecteurs publics Argon2id + vecteur de référence d'Argon2 dans `tests/data/vecteurs-format/vecteurs.json`.
 - Bibliothèque : hash-wasm 4.13.0 (MIT), fichier `dist/argon2.umd.min.js` copié tel quel dans `web/argon2-wasm.js` (WebAssembly embarqué, aucun réseau ; la CSP autorise déjà `wasm-unsafe-eval` pour sql.js). Python : `cryptography` ≥ 44 (épinglé 46.0.3) ; `core/eai2.py` écrit PBKDF2 par défaut (compilateur lisible par toute 4.0.x), Argon2id sur demande.
 - Édition sans conférence : `outils/edition_sans_conference.py` (sur une copie de `web/`), appliqué par `windows/build.sh` et `android/construire-apk.sh` ; `EAI_AVEC_CONFERENCE=1` pour construire avec. Serveur PC : `/api/journal` et `/api/relais/*` → 404 sans le module.
+- Liens externes ouverts avec `noopener,noreferrer`.
 - `outils/cortex_delta.py` : base déchiffrée lue par `sqlite3.deserialize` (aucun fichier temporaire) ; refus s'il n'y a ni `deserialize` ni `/dev/shm`.
 - Tests : `tests/v4/test-v404.mjs`, `tests/v3/test-v404-ui.mjs` ; la suite complète tourne avec `tests/lancer-tous-les-tests.sh`.
 

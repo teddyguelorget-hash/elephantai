@@ -112,6 +112,8 @@ from pathlib import Path
 d, fab = cortex_delta.lire_cortex(Path(p), "x"); print(json.dumps({"d": {f"{k[0]}/{k[1]}": v for k, v in d.items()}, "fab": fab}))`, R, tmp], { encoding: "utf8" });
   const cdj = JSON.parse(cd);
   ok("cortex_delta.py : la Cortex déchiffrée est lue EN MÉMOIRE (sqlite3 deserialize), sans aucun fichier temporaire", cdj.d["claude/c1"] === 1 && cdj.fab === "2026-12-03T10:00:00", cd);
+  ok("textes : le bouton de Réglages porte le nom cité par la confirmation (« Revenir à la base précédente »)", /id="rRevenir"[^>]*>Revenir à la base précédente</.test(fs.readFileSync(W + "/index.html", "utf8")) && /« Revenir à la base précédente »/.test(app));
+  ok("liens externes : ouverts avec noopener ET noreferrer (revue Claude)", /window\.open\(u, "_blank", "noopener,noreferrer"\)/.test(app));
   // ---------------------------------------------------------------- 6. version et docs
   const [VN, VC] = fs.readFileSync(R + "/VERSION", "utf8").split("\n");
   ok("version : VERSION = 4.0.4 / versionCode 43, propagée (config.js, build.gradle)", VN === "4.0.4" && VC === "43" && require(W + "/config.js").version === VN && /versionCode 43\b/.test(fs.readFileSync(R + "/android/source/android/app/build.gradle", "utf8")));

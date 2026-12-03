@@ -7,6 +7,7 @@
 - **Import DeepSeek** : les branches alternatives (réponses régénérées, questions modifiées) sont gardées à part dans « ↳ branches alternatives », comme pour ChatGPT (avant : seul le fil affiché).
 - **Mode Zen** : la ligne « Mise à jour automatique : aucun lien de manifeste réglé » n'apparaît plus sur l'accueil (elle reste dans Réglages) ; état « Pas encore de base sur cet appareil » ; explication de la sauvegarde Cortex raccourcie.
 - **`outils/cortex_delta.py`** : la base déchiffrée est lue en mémoire (`sqlite3.deserialize`) ; plus jamais de repli sur le dossier temporaire du disque.
+- **Liens externes** : `noopener,noreferrer`.
 - **Aide** : fiches mises à jour (Argon2id, verrouillage automatique, conférence absente des binaires, branches DeepSeek).
 - **Docs** : FORMAT-CORTEX (kdf 2), ARCHITECTURE, MODELE-DE-MENACE, SECURITY, EXPERIMENTAL, README (FR/EN), THIRD-PARTY-NOTICES, `docs/NOTES-DE-VERSION-v4.0.4.md`.
 - Tests : `tests/v4/test-v404.mjs` (sans navigateur) et `tests/v3/test-v404-ui.mjs` (navigateur).

@@ -55,7 +55,7 @@ async function copier(t) {
 }
 // v4.0.3 : seuls les liens http(s) sont ouverts (une url venue d'un fichier importé peut valoir « javascript: » ou « data: »)
 function lienSur(url) { try { const u = new URL(String(url || ""), location.href); return /^https?:$/.test(u.protocol) ? u.href : null; } catch (e) { return null; } }
-function ouvrirExterne(url) { const u = lienSur(url); if (!u) return toast("Lien ignoré : seuls les liens http(s) s'ouvrent."); window.open(u, "_blank", "noopener"); }
+function ouvrirExterne(url) { const u = lienSur(url); if (!u) return toast("Lien ignoré : seuls les liens http(s) s'ouvrent."); window.open(u, "_blank", "noopener,noreferrer"); } // 4.0.4 : noreferrer (le site ouvert ne voit pas d'où vient le clic)
 // v4.0.3 : le journal (en clair dans le stockage du navigateur) ne garde plus le TEXTE des recherches, seulement leur nombre de
 // résultats ; les anciennes entrées qui en contenaient sont nettoyées au démarrage.
 function journal(quoi, d = {}) {
