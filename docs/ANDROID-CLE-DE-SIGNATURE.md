@@ -20,7 +20,7 @@ A4:EB:DF:45:78:61:DF:3B:14:77:BF:51:81:82:11:58:49:F4:35:E3:F1:FD:4F:BC:91:FB:19
 Vérifier un APK téléchargé (build-tools Android) :
 ```bash
 apksigner verify --print-certs elephantAI-v4.0.0-release.apk
-# → « Signer #1 certificate SHA-256 digest: a4ebdf457861df3b1477bf5181821158 49f435e3f1fd4fbc91fb194e6fd3974c » (sans les espaces)
+# → « Signer #1 certificate SHA-256 digest: a4ebdf457861df3b1477bf518182115849f435e3f1fd4fbc91fb194e6fd3974c »
 ```
 Si l'empreinte diffère, **n'installe pas** : ce n'est pas un APK officiel.
 
