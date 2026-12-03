@@ -54,6 +54,7 @@ try {
   await pg.waitForFunction(() => !db, { timeout: 15000 }).catch(() => {});
   ok("verrouillage automatique : sans activité, la base se referme toute seule (db effacée de la mémoire)", await pg.evaluate(() => !db && document.querySelector("#btnVerrou").hidden));
   ok("verrouillage automatique : l'utilisateur est prévenu (message « refermée après … sans activité »)", await pg.evaluate(() => /refermée après .* sans activité/.test(document.querySelector("#toast").textContent)));
+  ok("verrouillage automatique : l'écran ne dit plus « ta base est vide » mais « fermée : entre ta phrase » ; durée lisible (« 1 s », pas « 0.02 min »)", await pg.evaluate(() => /fermée/.test(document.querySelector("#premierPasTexte").textContent) && !/vide au départ/.test(document.querySelector("#premierPasTexte").textContent) && !/0\.02/.test(document.querySelector("#toast").textContent)));
   await capture(pg, "03-verrouillage-automatique-mobile");
   await pg.evaluate(() => localStorage.setItem("eai4-verrou-min", "0"));
   await pg.evaluate(() => { const b = document.querySelector("#btnDejaCortex"); if (b && b.getAttribute("aria-expanded") === "false" && !document.querySelector("#blocCortex").offsetParent) b.click(); });

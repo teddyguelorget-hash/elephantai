@@ -225,6 +225,9 @@ async function demarrer() {
   $("#ouvrirInfo").textContent = info + (man && man.fabrique_le ? ` Fabriquée le ${dateFr(man.fabrique_le)}.` : "");
   $("#repliInfo").textContent = info;
   replierCortex(aUneBase);
+  // 4.0.4 : base présente mais fermée (au lancement ou après le verrouillage automatique) : ne plus dire « ta base est vide »
+  $("#premierPasTexte").innerHTML = aUneBase ? "Ta base est sur cet appareil, <b>fermée</b> : entre ta phrase ci-dessous pour l'ouvrir. Pour la compléter avec de nouveaux exports : « Créer ou compléter ma base »."
+    : "Ta base est vide au départ. Pour la remplir : <b>1.</b> demande l'export de tes IA, <b>2.</b> dépose les fichiers reçus (ou colle une conversation), <b>3.</b> cherche.";
   $("#formPhrase").hidden = !blob && base !== "vierge";
   $("#etat").textContent = blob ? "Cortex verrouillée : entre ta phrase." : "Pas encore de base sur cet appareil.";
   chips(); montrer(Conference.mode() === "conference" ? "conference" : "ouvrir");
@@ -298,7 +301,7 @@ function minutesVerrou() { const v = localStorage.getItem("eai4-verrou-min"), n 
 function verrouiller() { if (db) db.close(); db = null; enDemo = false; aCherche = false; $("#btnVerrou").hidden = true; $("#res").innerHTML = ""; return demarrer(); }
 function verifierVerrou() {
   const m = minutesVerrou();
-  if (db && !enDemo && m > 0 && Date.now() - derniereActivite >= m * 60000) { verrouiller(); toast(`Base refermée après ${m} min sans activité (Réglages › Verrouillage automatique).`); }
+  if (db && !enDemo && m > 0 && Date.now() - derniereActivite >= m * 60000) { verrouiller(); toast(`Base refermée après ${m >= 1 ? m + " min" : Math.round(m * 60) + " s"} sans activité (Réglages › Verrouillage automatique).`); }
 }
 ["pointerdown", "keydown", "wheel", "touchstart", "input"].forEach((ev) => document.addEventListener(ev, () => { derniereActivite = Date.now(); }, { passive: true, capture: true }));
 document.addEventListener("visibilitychange", () => { if (!document.hidden) verifierVerrou(); }); // retour sur l'appli après une longue absence
