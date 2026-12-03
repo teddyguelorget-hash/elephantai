@@ -144,7 +144,7 @@ await pg.evaluate((S) => { for (let i = 0; i < 3; i++) Ameliorations.depuisJourn
 const props = await pg.evaluate(() => Ameliorations.generer());
 const ids = props.map((p) => p.regle);
 ok("améliorations : propositions lisibles générées (erreurs récurrentes, sélecteur cassé, lenteur, session expirée, clavier)", ["selecteur-casse", "lenteur", "session-expiree", "champ-sous-clavier"].every((r) => ids.includes(r)) && props.every((p) => p.titre && p.pourquoi && p.suggestion && p.statut === "nouvelle"), JSON.stringify(ids));
-await pg.click('[data-v="ameliorations"]'); await wait(300);
+await pg.evaluate(() => document.querySelector('[data-v="ameliorations"]').click()); await wait(300); // v4.0.3 : sans base, l'accueil est en Mode Zen (onglets repliés)
 const nbCartes = await pg.evaluate(() => document.querySelectorAll(".am-prop").length);
 ok("améliorations : écran « Améliorations » affiche les propositions avec Valider / Refuser", nbCartes === props.length && (await pg.evaluate(() => !!document.querySelector('[data-am-act="validee"]') && !!document.querySelector('[data-am-act="refusee"]'))), nbCartes);
 ok("améliorations : pas de débordement horizontal sur téléphone (la page ne s'élargit pas)", (await pg.evaluate(() => [innerWidth, document.documentElement.scrollWidth])).every((x) => x === 412));
