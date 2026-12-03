@@ -1,5 +1,9 @@
 # Journal des versions — elephantAI
 
+## 4.0.1 — 3 décembre 2026 — archivage Zenodo
+Aucun changement fonctionnel. Cette version sert à l'archivage sur Zenodo (DOI horodaté), après la liaison du dépôt GitHub. Les binaires de la Release sont identiques à ceux de la v4.0.0.
+
+
 ## 4.0.0 — Release du 3 décembre 2026 (binaires signés)
 Compléments ajoutés avant la publication des binaires (tag `v4.0.0`), après une relecture externe du dépôt :
 - **APK release signé** (non débogable, schémas v1+v2+v3, certificat CN=Teddy Guelorget, SHA-256

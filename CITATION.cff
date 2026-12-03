@@ -7,7 +7,7 @@ authors:
   - family-names: "Guelorget"
     given-names: "Teddy"
     alias: "TedX"
-version: "4.0.0"
+version: "4.0.1"
 date-released: "2026-12-03"
 license: AGPL-3.0-only
 repository-code: "https://github.com/teddyguelorget-hash/elephantai"
