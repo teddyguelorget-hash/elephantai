@@ -108,6 +108,7 @@ const Q = [
   ["brancher une ia externe", /^iae-utiliser$/], ["clé api payante", /^iae-api$/], ["licence apache", /^cond-licence$/], ["écran blanc plante", /^dep-ecran-blanc$/],
   ["phrase refusée", /^dep-phrase-refusee$/], ["changer de téléphone", /^sto-autre-appareil$/], ["c'est quoi éléphant taille", /^pro-quoi$/],
   ["instaler lapli sur mon portabel", /^inst-android$/],
+  ["c'est quoi une cortex", /^dem-cortex$/], ["j'ai déjà une sauvegarde cortex", /^dem-cortex$/], ["je n'ai pas de fichier cortex", /^dem-cortex$/],
 ];
 for (const [q, rx] of Q) { const r = A.chercher(q, 3); ok(`aide : « ${q} » → ${r[0] ? r[0].id : "rien"}`, r.length && r.slice(0, 2).some((x) => rx.test(x.id)) && r[0].score >= A.SEUIL, r.map((x) => x.id + ":" + x.score).join(" ")); }
 const rien = A.chercher("xqzw blorp", 3);

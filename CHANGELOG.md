@@ -1,5 +1,18 @@
 # Journal des versions — elephantAI
 
+## 4.0.2 — 3 décembre 2026 — accueil plus clair pour un nouvel utilisateur
+- **Écran d'accueil** : quand l'appareil n'a encore aucune base, le bloc « Ouvrir Cortex » (« Mettre à jour / importer Cortex »,
+  « Choisir depuis Drive / Fichiers », « Autre méthode ») est **replié** derrière un bouton « J'ai déjà une sauvegarde Cortex »
+  (accessible : `aria-expanded`, `aria-controls`). Un nouvel utilisateur n'a pas de fichier Cortex : il commence par « Créer ou compléter ma base ».
+  Dès qu'une base existe, l'accueil reste comme avant (phrase de passe + import).
+- **Explication d'une Cortex**, sous ce bouton, dans l'Aide (fiche « C'est quoi Cortex ? » et mode d'emploi), dans le guide d'import et dans le README :
+  la Cortex est la sauvegarde chiffrée de ta base (`cortex.sqlite.gz.enc`), fabriquée par « Exporter ma base chiffrée » (Réglages).
+- Les fiches d'aide qui parlaient de « Mettre à jour / importer Cortex » indiquent le nouveau chemin (« J'ai déjà une sauvegarde Cortex »).
+- Numéro de version aligné partout : 4.0.2 (Android versionCode 41, serveur PC, extension, `config.js`, `index.html`).
+  La 4.0.1 n'avait changé que le fichier `VERSION` : ses binaires étaient ceux de la 4.0.0.
+- Tests : repli de l'accueil (sans base / avec base, clavier et lecteur d'écran via `aria-expanded`), recherche d'aide « Cortex ».
+- Binaires reconstruits depuis ce code (APK release signée avec la même clé, Linux, .deb, Windows).
+
 ## 4.0.1 — 3 décembre 2026 — archivage Zenodo
 Aucun changement fonctionnel. Cette version sert à l'archivage sur Zenodo (DOI horodaté), après la liaison du dépôt GitHub. Les binaires de la Release sont identiques à ceux de la v4.0.0.
 

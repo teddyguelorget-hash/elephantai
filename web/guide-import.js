@@ -57,6 +57,7 @@ const GuideImport = (() => {
   function rendre() {
     return `<div class="carte"><h2>Guide d'import — remplir ta base</h2>
       <p>1) Demande l'export de chaque IA (étapes ci-dessous). 2) Reviens ici : <b>Importer</b> → dépose les fichiers reçus (.zip, .json, .csv, .html, .txt, .md) ou colle une conversation. 3) Cherche.</p>
+      <p class="meta" id="gCortex">(Pas besoin de fichier Cortex pour commencer. Une Cortex, c'est la <b>sauvegarde chiffrée de ta base</b> : tout ton historique d'IA réuni dans un seul fichier, <code>cortex.sqlite.gz.enc</code>, protégé par ta phrase de passe. Tu n'en as pas au début : tu crées ta base avec « Créer ou compléter ma base », puis l'appli te fabrique ta Cortex quand tu touches « Exporter ma base chiffrée » dans Réglages. Elle sert à retrouver ta base sur un autre appareil ou après une réinstallation.)</p>
       <p class="meta">elephantAI ne se connecte jamais à ces sites et n'automatise rien : c'est toi qui demandes l'export, avec ton compte. Les menus des sites changent souvent ; en cas de doute, la page d'aide officielle de l'IA fait foi.</p>
       <p><button type="button" id="gAllerImport">Importer mes fichiers maintenant</button></p></div>` + EAI_GUIDE.map(carte).join("");
   }

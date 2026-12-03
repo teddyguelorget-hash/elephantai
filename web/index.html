@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' 'unsafe-eval' data: blob:; connect-src 'self' data: blob: http://127.0.0.1:* http://localhost:* https://drive.usercontent.google.com https://*.googleusercontent.com; frame-src https://drive.google.com https://docs.google.com; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>elephantAI v4</title>
-<meta name="elephantai-app" content="4.0.0">
+<meta name="elephantai-app" content="4.0.2">
 <meta name="theme-color" content="#05070c">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
@@ -120,7 +120,13 @@
           <button type="button" id="btnAide2" class="secondaire">Aide</button></p>
       </div>
       <hr>
-      <h2>Ouvrir Cortex</h2>
+      <div id="cortexRepli" hidden>
+        <p id="repliInfo" class="meta"></p>
+        <p><button type="button" id="btnDejaCortex" class="secondaire" aria-expanded="false" aria-controls="blocCortex">J'ai déjà une sauvegarde Cortex</button></p>
+        <p class="meta" id="cortexExplication">(Une Cortex, c'est la sauvegarde chiffrée de ta base : tout ton historique d'IA réuni dans un seul fichier, <code>cortex.sqlite.gz.enc</code>, protégé par ta phrase de passe. Tu n'en as pas au début : tu crées ta base avec « Créer ou compléter ma base », puis l'appli te fabrique ta Cortex quand tu touches « Exporter ma base chiffrée » dans Réglages. Elle sert à retrouver ta base sur un autre appareil ou après une réinstallation.)</p>
+      </div>
+      <div id="blocCortex" role="region" aria-labelledby="titreOuvrirCortex">
+      <h2 id="titreOuvrirCortex">Ouvrir Cortex</h2>
       <p id="ouvrirInfo" class="meta"></p>
       <form id="formPhrase" autocomplete="off">
         <input id="phrase" type="password" placeholder="Phrase de passe de Cortex" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -138,6 +144,7 @@
       <input type="file" id="fichierCortex" class="cache-input" accept="*/*" multiple>
       <ul id="importListe" class="meta"></ul>
       <p class="meta" id="majInfo"></p>
+      </div>
     </div>
   </section>
 

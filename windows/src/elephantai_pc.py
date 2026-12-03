@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (c) 2025-2026 Teddy Guelorget
-"""elephantAI V4 / 4.0.0 pour PC (base : v2.1 + conférence multi-IA : journal et relais de fichiers).
+"""elephantAI V4 / 4.0.2 pour PC (base : v2.1 + conférence multi-IA : journal et relais de fichiers).
 
 Ajouts v3 : POST /api/journal (journal de conférence, append-only, format pivot v2), POST /api/relais/demande + GET /api/relais/reponse
 (relais manuel de Agent par fichiers), contrôle Host/Origin (anti-rebinding). Le reste est la v2.1.
@@ -31,7 +31,7 @@ from pathlib import Path
 NOM_CORTEX = "cortex.sqlite.gz.enc"
 NOM_MANIFESTE = "manifeste.json"
 MAGIC = (b"ELEAIM2", b"ELEAIM1")  # en-têtes de Cortex acceptés : v2 (écrit depuis la 4.0.0) et v1 (anciens fichiers)
-VERSION = "4.0.0"
+VERSION = "4.0.2"
 ID_SUR = re.compile(r"^[A-Za-z0-9._-]{1,120}$")
 MAX_CORPS = 8 * 1024 * 1024
 MAX_CORTEX = 700 * 1024 * 1024  # seule la route /api/importer peut recevoir un fichier Cortex (57 Mo aujourd'hui)
@@ -322,7 +322,7 @@ def port_libre(pref: int = 8766) -> int:
 
 def main(argv=None) -> int:
     import argparse
-    ap = argparse.ArgumentParser(description="elephantAI V4 / 4.0.0 (PC)")
+    ap = argparse.ArgumentParser(description="elephantAI V4 / 4.0.2 (PC)")
     ap.add_argument("--port", type=int, default=0)
     ap.add_argument("--sans-navigateur", action="store_true")
     ap.add_argument("--etat", action="store_true", help="affiche l'état (Drive, versions) et quitte")

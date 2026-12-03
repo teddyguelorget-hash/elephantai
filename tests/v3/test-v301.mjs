@@ -34,6 +34,11 @@ const MOBILE = { width: 412, height: 860, isMobile: true, hasTouch: true, device
 const br = await puppeteer.launch({ executablePath: B.CHROME, headless: true, args: ["--no-sandbox"] });
 const erreurs = [];
 async function ouvrirPage(url) { const ctx = await br.createBrowserContext(); const pg = await ctx.newPage(); await pg.emulate({ viewport: MOBILE, userAgent: UA }); pg.on("pageerror", (e) => erreurs.push(e.message)); await pg.goto(url, { waitUntil: "networkidle0" }); await wait(500); return pg; }
+// v4.0.2 : sans base, le bloc d'import de Cortex est replié derrière « J'ai déjà une sauvegarde Cortex » : on le déplie comme un utilisateur.
+async function deplierCortex(pg) {
+  await pg.waitForFunction(() => !document.querySelector("#cortexRepli") || document.querySelector("#ouvrirInfo").textContent.length > 0, { timeout: 30000 }).catch(() => {});
+  await pg.evaluate(() => { const r = document.querySelector("#cortexRepli"), x = document.querySelector("#btnDejaCortex"); if (r && !r.hidden && x.getAttribute("aria-expanded") !== "true") x.click(); }); await wait(200);
+}
 const dansVue = (pg, sel) => pg.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(), vh = visualViewport.height; return { haut: Math.round(r.top), bas: Math.round(r.bottom), vh: Math.round(vh), visible: r.top >= 0 && r.bottom <= vh }; }, sel);
 
 // ---------------------------------------------------------------- 1) CLAVIER : même scénario sur la 3.0.0 (bug) puis sur la 3.0.1
@@ -86,12 +91,12 @@ ok("import : la Cortex importée s'ouvre avec la phrase de test (" + A.nb_messag
 await pg.close(); pg = await ouvrirPage(sv.url);
 fs.copyFileSync(tmp + "/B.enc", tmp + "/cortex.sqlite.gz.enc"); fs.copyFileSync(tmp + "/B.json", tmp + "/manifeste.json");
 await pg.evaluate((base) => { window.Capacitor = { Plugins: { SelecteurDocument: { choisir: async () => ({ fichiers: [{ nom: "cortex.sqlite.gz.enc", chemin: "/cache/1-cortex.sqlite.gz.enc" }, { nom: "manifeste.json", chemin: "/cache/2-manifeste.json" }] }) } }, convertFileSrc: (u) => base + "__f/" + u.split("/").pop().replace(/^\d+-/, "") }; }, sv.url);
-await pg.click("#btnChoisirDrive"); await wait(2500);
+await deplierCortex(pg); await pg.click("#btnChoisirDrive"); await wait(2500);
 t = await pg.evaluate(() => ({ info: document.querySelector("#majInfo").textContent, liste: document.querySelector("#importListe").textContent }));
 ok("import : bouton « Choisir depuis Drive / Fichiers » avec sélecteur natif (simulé) → 2 fichiers lus et appariés", /Cortex importée/.test(t.info) && /manifeste vérifié/.test(t.info) && /Manifeste :/.test(t.liste), JSON.stringify(t));
 await pg.close(); pg = await ouvrirPage(sv.url);
 await pg.evaluate(() => { window.__clic = 0; document.querySelector("#fichierCortex").click = () => window.__clic++; });
-await pg.click("#btnChoisirDrive"); await wait(300);
+await deplierCortex(pg); await pg.click("#btnChoisirDrive"); await wait(300);
 ok("import : sans plugin natif, le bouton retombe sur le sélecteur standard (pas de blocage)", (await pg.evaluate(() => window.__clic)) === 1);
 await pg.close();
 

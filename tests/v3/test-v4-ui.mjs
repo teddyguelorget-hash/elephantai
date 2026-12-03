@@ -21,6 +21,16 @@ await pg.goto(sv.url, { waitUntil: "networkidle0" }); await wait(800);
 // 1) aide disponible tout de suite, sans base
 ok("aide : bouton « ? » visible dès le premier lancement (aucune base)", await pg.evaluate(() => { const b = document.querySelector("#btnAide"); const r = b.getBoundingClientRect(); return !b.hidden && r.width > 0 && r.height > 0; }));
 ok("premier lancement : accueil « Bienvenue » avec Créer ma base + Guide + Aide", await pg.evaluate(() => !document.querySelector("#v-ouvrir").hidden && !!document.querySelector("#btnVierge") && !!document.querySelector("#btnGuide")));
+// 1 bis) v4.0.2 : sans base, le bloc « Ouvrir Cortex » est replié derrière « J'ai déjà une sauvegarde Cortex », avec l'explication
+await pg.waitForFunction(() => document.querySelector("#ouvrirInfo").textContent.length > 0, { timeout: 30000 }).catch(() => {});
+const vis = (sel) => pg.evaluate((s) => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }, sel);
+ok("accueil sans base : bloc « Ouvrir Cortex » replié (boutons d'import cachés)", !(await vis("#blocCortex")) && !(await vis("#btnChoisirDrive")) && !(await vis("#btnChoisirStd")) && !(await vis("#phrase")));
+ok("accueil sans base : bouton « J'ai déjà une sauvegarde Cortex » visible, aria-expanded=false, aria-controls=blocCortex", await vis("#btnDejaCortex") && await pg.evaluate(() => { const b = document.querySelector("#btnDejaCortex"); return b.textContent.trim() === "J'ai déjà une sauvegarde Cortex" && b.getAttribute("aria-expanded") === "false" && b.getAttribute("aria-controls") === "blocCortex" && b.tagName === "BUTTON"; }));
+ok("accueil sans base : explication d'une Cortex qui cite les vrais boutons (« Créer ou compléter ma base », « Exporter ma base chiffrée »)", await vis("#cortexExplication") && await pg.evaluate(() => { const t = document.querySelector("#cortexExplication").textContent; return /cortex\.sqlite\.gz\.enc/.test(t) && t.includes("« " + document.querySelector("#btnVierge").textContent.trim() + " »") && t.includes("« " + document.querySelector("#rExporter").textContent.trim() + " »") && /autre appareil/.test(t); }));
+await pg.evaluate(() => document.querySelector("#btnDejaCortex").click()); await wait(200);
+ok("repli : un clic déplie le bloc (aria-expanded=true, « Choisir depuis Drive / Fichiers » visible)", await vis("#blocCortex") && await vis("#btnChoisirDrive") && await vis("#btnChoisirStd") && await pg.evaluate(() => document.querySelector("#btnDejaCortex").getAttribute("aria-expanded") === "true"));
+await pg.evaluate(() => document.querySelector("#btnDejaCortex").click()); await wait(200);
+ok("repli : un second clic le replie (aria-expanded=false)", !(await vis("#blocCortex")) && await pg.evaluate(() => document.querySelector("#btnDejaCortex").getAttribute("aria-expanded") === "false"));
 await pg.tap("#btnAide"); await wait(300);
 ok("aide : la vue s'ouvre avec sa barre de recherche", await pg.evaluate(() => !document.querySelector("#v-aide").hidden && !!document.querySelector("#aideQ")));
 await pg.type("#aideQ", "comment faire mon take out"); await wait(500);
@@ -76,6 +86,7 @@ const exp = fs.readdirSync(dl).filter((f) => f.endsWith(".enc"));
 ok("export de la base chiffrée : fichier .enc téléchargé, en-tête ELEAIM2, sans texte lisible", exp.length === 1 && fs.readFileSync(dl + "/" + exp[0]).subarray(0, 7).toString() === "ELEAIM2" && !fs.readFileSync(dl + "/" + exp[0]).includes("cosmiques"), exp.join(",") + " / " + await pg.evaluate(() => document.querySelector("#rExpMsg").textContent));
 // 6) verrou puis aide toujours là
 await pg.evaluate(() => document.querySelector("#btnVerrou").click()); await wait(800);
+ok("accueil avec une base : bloc « Ouvrir Cortex » affiché comme avant (phrase + import), sans le repli", await pg.evaluate(() => { const v = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return r.width > 0 && r.height > 0; }; return v("#blocCortex") && v("#phrase") && v("#btnChoisirDrive") && !v("#btnDejaCortex") && document.querySelector("#cortexRepli").hidden; }));
 await pg.tap("#btnAide"); await wait(300); await pg.evaluate(() => (document.querySelector("#aideQ").value = "")); await pg.type("#aideQ", "j'ai oublié ma phrase"); await wait(500);
 ok("aide après verrouillage : répond toujours", await pg.evaluate(() => (document.querySelector("#aideRes .aide-fiche") || {}).dataset?.aideId === "dem-phrase-oubli"));
 ok("aucune requête sortante pendant tout le parcours (seulement 127.0.0.1, data:, blob:)", sortantes.length === 0, sortantes.join(" "));

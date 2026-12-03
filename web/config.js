@@ -4,7 +4,7 @@
 // La version est propagée depuis le fichier VERSION (outils/appliquer_version.py). Aucun secret ici, jamais.
 "use strict";
 const EAI_CONFIG = {
-  version: "4.0.0",
+  version: "4.0.2",
   // Modules chargés par index.html, dans l'ordre. Chaque module est un petit fichier indépendant (voir README §Modules).
   modules: ["config", "guide-import", "aide-questions", "aide", "vierge", "sites", "pont", "journal", "uia-adapter", "comptes", "trompe", "conference", "ameliorations", "clavier", "delta", "import-cortex", "app"],
   // Interrupteurs de fonctions : false = la fonction est coupée sans retoucher le code.

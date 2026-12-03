@@ -133,6 +133,12 @@ Ou, sans Python : l'exécutable Linux autonome `elephantai-v4`, le paquet `eleph
 ### Chromebook
 Le `.deb` dans l'environnement Linux du Chromebook (conseillé), ou l'APK.
 
+## C'est quoi une Cortex ?
+
+Une Cortex, c'est la **sauvegarde chiffrée de ta base** : tout ton historique d'IA réuni dans un seul fichier, `cortex.sqlite.gz.enc`, protégé par ta phrase de passe. Tu n'en as pas au début : tu crées ta base avec « Créer ou compléter ma base », puis l'appli te fabrique ta Cortex quand tu touches « Exporter ma base chiffrée » dans Réglages. Elle sert à retrouver ta base sur un autre appareil ou après une réinstallation.
+
+Pour la rouvrir sur un appareil qui n'a pas encore de base : sur l'écran d'accueil, touche « J'ai déjà une sauvegarde Cortex », puis « Choisir depuis Drive / Fichiers », et tape ta phrase. Ce bouton est replié au premier lancement (depuis la v4.0.2) : un nouvel utilisateur n'en a pas besoin.
+
 ## Récupérer tes conversations
 
 | Service | Où demander l'export | Fichier à importer |

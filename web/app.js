@@ -181,11 +181,28 @@ async function demarrer() {
   const blob = PC ? (PC.cortex_local ? true : null) : await obtenirBlob();
   if (editionVierge && !blob) info = "Aucune base sur cet appareil pour l'instant : c'est normal au premier lancement. Touche « Créer ou compléter ma base » (le bouton « ? » explique tout, même sans connexion).";
   $("#ouvrirInfo").textContent = info + (man && man.fabrique_le ? ` Fabriquée le ${dateFr(man.fabrique_le)}.` : "");
+  $("#repliInfo").textContent = info;
+  replierCortex(!!blob);
   $("#formPhrase").hidden = !blob && base !== "vierge";
   $("#etat").textContent = blob ? "Cortex verrouillée : entre ta phrase." : "Pas encore de Cortex sur cet appareil.";
   chips(); montrer(Conference.mode() === "conference" ? "conference" : "ouvrir");
   if (blob) $("#phrase").focus({ preventScroll: true });
 }
+
+// v4.0.2 : sans base sur l'appareil, le bloc « Ouvrir Cortex » est replié derrière « J'ai déjà une sauvegarde Cortex »
+// (un nouvel utilisateur n'a pas encore de fichier Cortex : il passe par « Créer ou compléter ma base »). Avec une base : affiché comme avant.
+let cortexDeplie = false;
+function replierCortex(aUneBase) {
+  const ouvert = aUneBase || cortexDeplie;
+  $("#cortexRepli").hidden = aUneBase;
+  $("#blocCortex").hidden = !ouvert;
+  $("#btnDejaCortex").setAttribute("aria-expanded", ouvert ? "true" : "false");
+}
+$("#btnDejaCortex").addEventListener("click", () => {
+  cortexDeplie = $("#btnDejaCortex").getAttribute("aria-expanded") !== "true";
+  replierCortex(false);
+  if (cortexDeplie) $("#btnChoisirDrive").focus({ preventScroll: false });
+});
 
 async function ouvrir(phrase) {
   $("#ouvrirErreur").textContent = ""; $("#etat").textContent = "Déchiffrement… (10 à 30 s la première fois)";
@@ -481,7 +498,7 @@ const AIDE = `<h2>elephantAI v4 — mode d'emploi</h2>
 <li><b>Filtres</b> : par IA, période, statut, qui parle, tri.</li></ul>
 <h3>Chaque résultat</h3><p><b>Ouvrir le fil</b> : la conversation entière, à l'endroit trouvé. <b>Copier le contexte</b> : le passage avec les messages autour, prêt à coller dans une autre IA. <b>Ouvrir chez l'IA</b> : le lien d'origine quand il existe.</p>
 <h3>Par IA · Ce jour-là</h3><p>L'historique complet de chaque IA ; tout ce qui s'est dit un jour donné, toutes IA confondues.</p>
-<h3>Sauvegarde</h3><p>Réglages → « Exporter ma base chiffrée » : range le fichier où tu veux (Drive, clé USB, carte SD). Pour le rouvrir ailleurs : « Mettre à jour / importer Cortex », puis ta phrase.</p>
+<h3>Sauvegarde : ta Cortex</h3><p>Une Cortex, c'est la <b>sauvegarde chiffrée de ta base</b> : tout ton historique d'IA réuni dans un seul fichier, <code>cortex.sqlite.gz.enc</code>, protégé par ta phrase de passe. Tu n'en as pas au début : tu crées ta base avec « Créer ou compléter ma base », puis l'appli te fabrique ta Cortex quand tu touches « Exporter ma base chiffrée » dans Réglages. Elle sert à retrouver ta base sur un autre appareil ou après une réinstallation.</p><p>Réglages → « Exporter ma base chiffrée » : range le fichier où tu veux (Drive, clé USB, carte SD). Pour le rouvrir ailleurs : sur l'accueil, touche « J'ai déjà une sauvegarde Cortex », puis « Choisir depuis Drive / Fichiers », puis ta phrase.</p>
 <h3>Conférence multi-IA (expérimental)</h3><p>Module expérimental, coupé par défaut (Réglages → Fonctions facultatives), proposé pour interpeller les développeurs de modèles de langage. Tu coches des IA, écris une question, et valides chaque envoi : rien ne part sans ton clic. Vérifie les conditions d'utilisation de chaque service avant d'activer. Sans extension : copier-coller assisté.</p>
 <h3>Responsabilité</h3><p>Chaque utilisateur reste responsable de son usage et du respect des conditions de chaque service d'IA. L'appli n'automatise aucun site et ne contourne aucune protection.</p>
 <p class="meta">elephantAI ${VERSION_APPLI} · aucune API payante · aucune connexion par défaut · heures en heure de Paris · licence AGPL-3.0 (ou licence commerciale).</p>`;
