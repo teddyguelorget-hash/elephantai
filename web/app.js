@@ -1,0 +1,618 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2025-2026 Teddy Guelorget
+// elephantAI v4 — première base publique (v3.0.1 rendue vierge + importateur, guide d'import, aide hors ligne). Héritage : v2.1 + conférence multi-IA ; interface commune PC (servie par le petit serveur local) et Android (Capacitor).
+// Cortex est déchiffré EN MÉMOIRE avec la phrase (WebCrypto) puis ouvert avec sql.js (FTS5). La phrase n'est jamais stockée.
+"use strict";
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const VERSION_APPLI = EAI_CONFIG.version; // la version vit dans le fichier VERSION → web/config.js (outils/appliquer_version.py)
+let SQL = null, db = null, PC = null, IAS = [], base = "importee"; // "importee" | "vierge"
+let aCherche = false; // v2.1 : le grand logo d'accueil se replie dès qu'une recherche a été lancée
+const REG_DEF = { connexion: "sans", lien_manifeste: "", cortex: true, google: false }; // v4 : aucune connexion par défaut
+
+// ------------------------------------------------------------------ logo animé (v2.1)
+const LOGO = { video: $("#logoVideo"), img: $("#logoImg"), reduit: !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches), ko: false };
+function logoImmobile() { LOGO.ko = true; if (LOGO.video) { try { LOGO.video.pause(); } catch (e) {} LOGO.video.classList.add("off"); } if (LOGO.img) LOGO.img.classList.remove("off"); }
+function logoLire(oui) {
+  if (!LOGO.video || LOGO.reduit || LOGO.ko) return;
+  try { if (oui) { const p = LOGO.video.play(); if (p && p.catch) p.catch(logoImmobile); } else LOGO.video.pause(); } catch (e) { logoImmobile(); }
+}
+if (LOGO.video) {
+  if (LOGO.reduit) logoImmobile();
+  else { LOGO.video.muted = true; LOGO.video.addEventListener("error", logoImmobile); const s = LOGO.video.querySelector("source"); if (s) s.addEventListener("error", logoImmobile); }
+}
+
+// ------------------------------------------------------------------ utilitaires
+function reglages() { try { return { ...REG_DEF, ...JSON.parse(localStorage.getItem("eai4-reglages") || "{}") }; } catch (e) { return { ...REG_DEF }; } }
+function sauverReglages(r) { localStorage.setItem("eai4-reglages", JSON.stringify(r)); }
+function toast(t, ms = 2200) { const e = $("#toast"); e.textContent = t; e.hidden = false; clearTimeout(e._t); e._t = setTimeout(() => (e.hidden = true), ms); }
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function sansAccents(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+function normQ(s) { return sansAccents(String(s || "").toLowerCase()).replace(/[\u2019\u2018]/g, "'"); }
+function normPhrase(p) { return String(p || "").trim().normalize("NFC").replace(/[\u2019\u2018\u02bc]/g, "'"); }
+function dateFr(ts) {
+  if (!ts) return "date inconnue";
+  const d = new Date(ts); if (isNaN(d)) return ts;
+  return d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "medium", timeStyle: ts.length > 10 ? "short" : undefined }) + " (Paris)";
+}
+function jourParis(d = new Date()) { return d.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }); }
+function q1(sql, p = []) { const st = db.prepare(sql); st.bind(p); const r = st.step() ? st.getAsObject() : null; st.free(); return r; }
+function qa(sql, p = []) { const st = db.prepare(sql); st.bind(p); const out = []; while (st.step()) out.push(st.getAsObject()); st.free(); return out; }
+function iaLabel(id) { const x = IAS.find((i) => i.id === id); return x ? x.label : id; }
+async function copier(t) {
+  try { await navigator.clipboard.writeText(t); }
+  catch (e) { const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+  toast("Copié dans le presse-papiers");
+}
+function ouvrirExterne(url) { window.open(url, "_blank", "noopener"); }
+function journal(quoi, d = {}) {
+  const j = JSON.parse(localStorage.getItem("eai4-journal") || "[]");
+  j.push({ quand: new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris" }), quoi, ...d });
+  localStorage.setItem("eai4-journal", JSON.stringify(j.slice(-1000)));
+}
+
+// ------------------------------------------------------------------ stockage local (IndexedDB)
+function idb() { return new Promise((ok, ko) => { const r = indexedDB.open("elephantai-v4", 1); r.onupgradeneeded = () => r.result.createObjectStore("f"); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); }); }
+async function idbGet(k) { const d = await idb(); return new Promise((ok) => { const t = d.transaction("f").objectStore("f").get(k); t.onsuccess = () => ok(t.result || null); t.onerror = () => ok(null); }); }
+async function idbPut(k, v) { const d = await idb(); return new Promise((ok, ko) => { const t = d.transaction("f", "readwrite"); t.objectStore("f").put(v, k); t.oncomplete = ok; t.onerror = () => ko(t.error); }); }
+
+// ------------------------------------------------------------------ chiffrement (format ELEAIM1, identique au compilateur)
+const MAGIC = "ELEAIM1";
+function estCortex(buf) { return buf && buf.byteLength > 40 && new TextDecoder().decode(new Uint8Array(buf, 0, 7)) === MAGIC; }
+async function cleDe(phrase, sel) {
+  const b = await crypto.subtle.importKey("raw", new TextEncoder().encode(normPhrase(phrase)), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt: sel, iterations: 600000, hash: "SHA-256" }, b, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+async function dechiffrer(buf, phrase) {
+  const u = new Uint8Array(buf);
+  const cle = await cleDe(phrase, u.slice(7, 23));
+  let clair;
+  try { clair = await crypto.subtle.decrypt({ name: "AES-GCM", iv: u.slice(23, 35) }, cle, u.slice(35)); }
+  catch (e) { throw new Error("Phrase incorrecte (ou fichier abîmé). Rien n'a été modifié."); }
+  const h = new Uint8Array(clair, 0, 2);
+  if (h[0] === 0x1f && h[1] === 0x8b) clair = await new Response(new Blob([clair]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  return clair;
+}
+async function chiffrer(octets, phrase) {
+  const gz = await new Response(new Blob([octets]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
+  const sel = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await cleDe(phrase, sel), gz);
+  const out = new Uint8Array(7 + 16 + 12 + ct.byteLength);
+  out.set(new TextEncoder().encode(MAGIC), 0); out.set(sel, 7); out.set(iv, 23); out.set(new Uint8Array(ct), 35);
+  return out.buffer;
+}
+async function sha256hex(buf) { const h = await crypto.subtle.digest("SHA-256", buf); return Array.from(new Uint8Array(h)).map((b) => b.toString(16).padStart(2, "0")).join(""); }
+
+// ------------------------------------------------------------------ PC : petit serveur local ; Android : Drive par lien ou import
+async function detecterPC() {
+  try { const r = await fetch("/api/etat", { cache: "no-store" }); if (!r.ok) return null; const j = await r.json(); return j.plateforme === "pc" ? j : null; }
+  catch (e) { return null; }
+}
+async function telecharger(url) {
+  // Android : CapacitorHttp (natif, sans CORS) si présent ; sinon fetch.
+  const C = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp;
+  if (C) {
+    const r = await C.get({ url, responseType: "arraybuffer" });
+    if (r.status >= 400) throw new Error("HTTP " + r.status);
+    if (typeof r.data === "string") { const bin = atob(r.data); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
+    return r.data;
+  }
+  const r = await fetch(url, { cache: "no-store" }); if (!r.ok) throw new Error("HTTP " + r.status); return r.arrayBuffer();
+}
+function lienDirect(url) {
+  const m = String(url).match(/\/d\/([\w-]{20,})/) || String(url).match(/[?&]id=([\w-]{20,})/) || String(url).trim().match(/^([\w-]{25,60})$/); // lien Drive OU simple identifiant de fichier
+  return m ? `https://drive.usercontent.google.com/download?id=${m[1]}&export=download&confirm=t` : url;
+}
+async function verifierMajAndroid() {
+  const r = reglages();
+  if (r.connexion !== "avec" || !r.lien_manifeste) return "Mise à jour automatique : aucun lien de manifeste réglé (import manuel).";
+  try {
+    const man = JSON.parse(new TextDecoder().decode(await telecharger(lienDirect(r.lien_manifeste))));
+    const local = await idbGet("manifeste");
+    if (local && local.sha256 === man.sha256) return `Cortex à jour (version ${man.version}).`;
+    if (!man.lien_fichier) return "Nouvelle Cortex annoncée, mais le manifeste ne donne pas le lien du fichier : importe-le à la main.";
+    $("#majInfo").textContent = "Téléchargement de la nouvelle Cortex…";
+    const buf = await telecharger(lienDirect(man.lien_fichier));
+    if (!estCortex(buf) || (await sha256hex(buf)) !== man.sha256) return "Téléchargement incomplet ou différent du manifeste : ancienne Cortex gardée.";
+    await garderCortex(buf, man);
+    return `Nouvelle Cortex téléchargée (version ${man.version}).`;
+  } catch (e) { return "Pas de mise à jour (hors ligne ou lien inaccessible) : " + e.message; }
+}
+async function garderCortex(buf, man) {
+  const ancien = await idbGet("cortex");
+  if (ancien) { await idbPut("cortex-precedent", ancien); await idbPut("manifeste-precedent", await idbGet("manifeste")); }
+  await idbPut("cortex", buf);
+  await idbPut("manifeste", man || { version: "import-" + jourParis(), sha256: await sha256hex(buf), importe_le: new Date().toISOString() });
+}
+async function obtenirBlob() {
+  if (base === "vierge") return await idbGet("vierge");
+  if (PC) {
+    const r = await fetch("/api/cortex", { cache: "no-store" });
+    if (r.ok) return await r.arrayBuffer();
+    return null;
+  }
+  return await idbGet("cortex");
+}
+
+// ------------------------------------------------------------------ ouverture
+let editionVierge = false;
+async function editionJson() { try { const r = await fetch("edition.json", { cache: "no-store" }); return r.ok && ((await r.json()).edition || "").toLowerCase() === "vierge"; } catch (e) { return false; } }
+async function demarrer() {
+  SQL = await initSqlJs({ locateFile: (f) => f });
+  const r = reglages();
+  $("#cCortex").checked = r.cortex; $("#cGoogle").checked = r.google;
+  base = localStorage.getItem("eai4-base") || "importee";
+  PC = await detecterPC();
+  editionVierge = (PC && PC.edition === "vierge") || await editionJson();
+  if (!demarrer._v3) { demarrer._v3 = true; await Pont.init(); Comptes.init(); Conference.init(); }
+  appliquerConference();
+  let info = "";
+  if (base === "vierge") info = "Ta base (fabriquée à partir de tes exports).";
+  else if (PC) {
+    if (PC.maj_disponible && r.connexion === "avec") {
+      $("#etat").textContent = "Nouvelle Cortex dans ton dossier de mise à jour : copie…";
+      const m = await (await fetch("/api/maj", { method: "POST" })).json();
+      PC = await detecterPC();
+      info = m.ok ? `Nouvelle Cortex récupérée (version ${m.version}).` : "Mise à jour impossible : " + (m.erreur || "?");
+    } else if (PC.cortex_local) info = `Cortex sur ce PC : version ${PC.cortex_local.version || "?"}` + (PC.drive ? " · dossier de mise à jour indiqué" : " · import manuel") + ".";
+    else info = PC.drive ? "Dossier de mise à jour indiqué, mais aucune Cortex dedans." : "Aucune Cortex sur ce PC pour l’instant : crée ta base à partir de tes exports, ou importe un fichier Cortex.";
+  } else info = await verifierMajAndroid();
+  const man = PC ? PC.cortex_local : await idbGet("manifeste");
+  const blob = PC ? (PC.cortex_local ? true : null) : await obtenirBlob();
+  if (editionVierge && !blob) info = "Aucune base sur cet appareil pour l'instant : c'est normal au premier lancement. Touche « Créer ou compléter ma base » (le bouton « ? » explique tout, même sans connexion).";
+  $("#ouvrirInfo").textContent = info + (man && man.fabrique_le ? ` Fabriquée le ${dateFr(man.fabrique_le)}.` : "");
+  $("#formPhrase").hidden = !blob && base !== "vierge";
+  $("#etat").textContent = blob ? "Cortex verrouillée : entre ta phrase." : "Pas encore de Cortex sur cet appareil.";
+  chips(); montrer(Conference.mode() === "conference" ? "conference" : "ouvrir");
+  if (blob) $("#phrase").focus({ preventScroll: true });
+}
+
+async function ouvrir(phrase) {
+  $("#ouvrirErreur").textContent = ""; $("#etat").textContent = "Déchiffrement… (10 à 30 s la première fois)";
+  const fin = Ameliorations.chrono("ouverture-cortex");
+  const buf = await obtenirBlob();
+  if (!buf) throw new Error("Aucune Cortex à ouvrir sur cet appareil.");
+  if (!estCortex(buf)) throw new Error("Ce fichier n'est pas une Cortex elephantAI v2.");
+  const clair = await dechiffrer(buf, phrase);
+  const d = new SQL.Database(new Uint8Array(clair));
+  const v = d.exec("SELECT valeur FROM info WHERE cle='version_schema'");
+  if (!v.length || !String(v[0].values[0][0]).startsWith("2")) { d.close(); throw new Error("Cette Cortex n'est pas au format v2 (c'est peut-être celle de la v1)."); }
+  let rapportDelta = null;
+  try { rapportDelta = await Delta.appliquerEnAttente(d, phrase); } catch (e) { $("#ouvrirErreur").textContent = "Correctif de Cortex non appliqué : " + (e.message || e); }
+  if (db) db.close();
+  db = d; fin();
+  if (rapportDelta && rapportDelta.msgs) toast("Correctif de Cortex appliqué : +" + rapportDelta.msgs + " message(s), +" + rapportDelta.convs + " conversation(s).", 5000);
+  IAS = qa("SELECT id, label, nb_conversations, nb_messages, premiere, derniere FROM ia ORDER BY nb_messages DESC");
+  journal("ouverture", { base });
+  apresOuverture();
+}
+
+function apresOuverture() {
+  const nb = q1("SELECT valeur v FROM info WHERE cle='nb_messages'"), fab = q1("SELECT valeur v FROM info WHERE cle='fabrique_le'");
+  $("#etat").textContent = base === "vierge" ? "Base vierge ouverte" : "Cortex ouvert";
+  $("#etatDetail").textContent = `${Number(nb ? nb.v : 0).toLocaleString("fr-FR")} messages · ${IAS.length} sources${fab ? " · " + dateFr(fab.v) : ""}`;
+  $("#btnVerrou").hidden = false; aCherche = false;
+  const r = reglages();
+  $("#fIA").innerHTML = IAS.map((i) => `<label><input type="checkbox" class="fIa" value="${esc(i.id)}" checked> ${esc(i.label)} <small class="meta">${i.nb_messages}</small></label>`).join("");
+  $$(".fIa").forEach((c) => c.addEventListener("change", resumeFiltres));
+  chips();
+  montrer(Conference.mode() === "conference" ? "conference" : "recherche");
+  $("#res").innerHTML = accueil();
+}
+function accueil() {
+  const lignes = IAS.map((i) => `<li><b>${esc(i.label)}</b> : ${i.nb_conversations} conversations, ${i.nb_messages.toLocaleString("fr-FR")} messages — dernier : ${dateFr(i.derniere)}</li>`).join("");
+  return `<div class="carte"><h3>Ce que contient Cortex</h3><ul>${lignes}</ul><p class="meta">Tape un mot : des suggestions apparaissent pendant la frappe. « Par IA » montre l'historique complet de chaque IA, « Ce jour-là » tout ce qui s'est dit un jour donné.</p></div>`;
+}
+
+// ------------------------------------------------------------------ recherche
+function filtresCourants() {
+  const ias = $$(".fIa:checked").map((c) => c.value), tout = ias.length === IAS.length;
+  const st = $$(".fSt:checked").map((c) => c.value);
+  return { ias: tout ? null : ias, du: $("#fDu").value || null, au: $("#fAu").value || null, st: st.length === 4 ? null : st,
+    qui: ($("input[name=fQui]:checked") || {}).value || "", tri: ($("input[name=fTri]:checked") || {}).value || "pertinence" };
+}
+function resumeFiltres() {
+  const f = filtresCourants(), p = [];
+  if (f.ias) p.push(`${f.ias.length} IA`); if (f.du || f.au) p.push(`${f.du || "…"} → ${f.au || "…"}`);
+  if (f.st) p.push(`statut : ${f.st.join(", ")}`); if (f.qui) p.push(f.qui === "user" ? "mes messages" : "réponses IA");
+  $("#resumeFiltres").textContent = p.join(" · ");
+}
+function termes(q) { return normQ(q).split(/[^\p{L}\p{N}]+/u).filter((t) => t.length > 0); }
+function requeteFts(q) {
+  const t = termes(q); if (!t.length) return null;
+  return t.map((x, i) => `"${x}"` + (i === t.length - 1 && x.length >= 2 ? "*" : "")).join(" ");
+}
+function extrait(texte, q, n = 420) {
+  const brut = String(texte || ""), plat = normQ(brut), ts = termes(q).filter((x) => x.length > 1);
+  let pos = -1; for (const t of ts) { const p = plat.indexOf(t); if (p >= 0 && (pos < 0 || p < pos)) pos = p; }
+  const deb = Math.max(0, pos - 120), bout = brut.slice(deb, deb + n);
+  let h = esc((deb > 0 ? "…" : "") + bout + (brut.length > deb + n ? "…" : ""));
+  for (const t of ts) {
+    if (t.length < 2) continue;
+    const rx = new RegExp("(" + t.split("").map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[\\u0300-\\u036f]*").join("") + ")", "gi");
+    h = h.normalize("NFD").replace(rx, "<mark>$1</mark>").normalize("NFC");
+  }
+  return h;
+}
+function chercher(q) {
+  q = q.trim(); if (!q) return;
+  aCherche = true;
+  const r = reglages(); r.cortex = $("#cCortex").checked; r.google = $("#cGoogle").checked; sauverReglages(r);
+  const hist = JSON.parse(localStorage.getItem("eai4-hist") || "[]").filter((x) => x !== q); hist.unshift(q);
+  localStorage.setItem("eai4-hist", JSON.stringify(hist.slice(0, 30))); chips();
+  if (r.google) ouvrirExterne("https://www.google.com/search?q=" + encodeURIComponent(q));
+  if (!r.cortex) { $("#res").innerHTML = '<p class="meta">Case Cortex décochée : recherche envoyée à Google seulement.</p>'; montrer("recherche"); return; }
+  if (!db) { montrer("ouvrir"); return; }
+  const fq = requeteFts(q); if (!fq) return;
+  const f = filtresCourants(), w = ["msg_fts MATCH ?"], p = [fq];
+  if (f.ias) { w.push(`c.ia IN (${f.ias.map(() => "?").join(",") || "''"})`); p.push(...f.ias); }
+  if (f.du) { w.push("m.jour >= ?"); p.push(f.du); } if (f.au) { w.push("m.jour <= ?"); p.push(f.au); }
+  if (f.st) { const v = f.st.filter((x) => x !== "non_classe"); w.push("(" + [v.length ? `m.statut IN (${v.map(() => "?").join(",")})` : "0", f.st.includes("non_classe") ? "m.statut IS NULL" : "0"].join(" OR ") + ")"); p.push(...v); }
+  if (f.qui) { w.push("m.role = ?"); p.push(f.qui); }
+  const ordre = f.tri === "recent" ? "m.ts_paris DESC" : f.tri === "ancien" ? "m.ts_paris ASC" : "msg_fts.rank";
+  const t0 = performance.now(); let rows;
+  try {
+    rows = qa(`SELECT m.id, m.conv, m.ordre, m.role, m.auteur, m.ts_paris, substr(m.raw_text,1,60000) raw_text, m.sha256, m.statut, c.ia, c.titre, c.url
+      FROM msg_fts JOIN messages m ON m.id = msg_fts.rowid JOIN conversations c ON c.id = m.conv WHERE ${w.join(" AND ")} ORDER BY ${ordre} LIMIT 400`, p);
+  } catch (e) { $("#res").innerHTML = `<p class="erreur">Recherche impossible : ${esc(e.message)}</p>`; montrer("recherche"); return; }
+  const vus = new Set(), uniq = rows.filter((x) => (vus.has(x.sha256) ? false : vus.add(x.sha256))).slice(0, 200);
+  const ms = Math.round(performance.now() - t0);
+  journal("recherche", { q, n: uniq.length });
+  const parIa = {}; uniq.forEach((x) => (parIa[x.ia] = (parIa[x.ia] || 0) + 1));
+  $("#res").innerHTML = `<p class="meta">${uniq.length}${rows.length >= 400 ? "+" : ""} résultat(s) en ${ms} ms (doublons fusionnés) · ` +
+    Object.entries(parIa).map(([k, v]) => `${esc(iaLabel(k))} ${v}`).join(" · ") + "</p>" +
+    (uniq.length ? uniq.map((x) => carteResultat(x, q)).join("") : `<p>Rien trouvé. Essaie un autre mot, ou élargis les filtres.</p>`);
+  montrer("recherche");
+}
+function carteResultat(x, q) {
+  return `<div class="res"><div class="t"><span class="badge">${esc(iaLabel(x.ia))}</span> ${esc(dateFr(x.ts_paris))} · ${esc(x.auteur || x.role)}
+    ${x.statut ? `· <i>${esc(x.statut)}</i>` : ""}</div><div><b>${esc(x.titre || "")}</b></div>
+    <div class="texte">${extrait(x.raw_text, q)}</div>
+    <div class="actions"><button class="petit" data-fil="${x.conv}" data-cible="${x.id}">Ouvrir le fil</button>
+    <button class="petit" data-ctx="${x.id}">Copier le contexte</button>
+    ${x.url ? `<button class="petit" data-url="${esc(x.url)}">Ouvrir chez l'IA</button>` : ""}</div></div>`;
+}
+
+// ------------------------------------------------------------------ suggestions pendant la frappe
+let selSugg = -1, tSugg = null;
+function suggestions(v) {
+  const box = $("#sugg"); if (!db || v.trim().length < 2) { box.hidden = true; return; }
+  const t = termes(v), dernier = t[t.length - 1] || "", debut = v.slice(0, v.toLowerCase().lastIndexOf(dernier.slice(0, 1)) >= 0 ? v.length - dernier.length : v.length);
+  const items = [];
+  if (dernier.length >= 2) {
+    for (const r of qa("SELECT terme FROM termes WHERE terme >= ? AND terme < ? ORDER BY freq DESC LIMIT 7", [dernier, dernier + "\uffff"]))
+      items.push({ txt: (debut + r.terme).trim(), info: "mot de Cortex" });
+  }
+  for (const r of qa("SELECT c.id, c.titre, c.ia FROM titres t JOIN conversations c ON c.id = t.conv WHERE t.titre_norm LIKE ? ORDER BY c.date_fin DESC LIMIT 5", ["%" + normQ(v.trim()) + "%"]))
+    items.push({ txt: r.titre, info: "conversation · " + iaLabel(r.ia), conv: r.id });
+  for (const h of JSON.parse(localStorage.getItem("eai4-hist") || "[]")) if (normQ(h).startsWith(normQ(v)) && h !== v) items.push({ txt: h, info: "déjà cherché" });
+  if (!items.length) { box.hidden = true; return; }
+  box.innerHTML = items.slice(0, 12).map((s, i) => `<div data-i="${i}" ${s.conv ? `data-conv="${s.conv}"` : ""} data-txt="${esc(s.txt)}">${esc(s.txt)} <small>${esc(s.info)}</small></div>`).join("");
+  box.hidden = false; selSugg = -1;
+}
+function chips() {
+  // v2.1 : deux rangées séparées. « Recherches récentes » = l'historique réel (localStorage « eai4-hist », 8 dernières) ;
+  // « Conversations récentes » = titres des dernières conversations de Cortex (ancien comportement des pastilles 💡).
+  let h = []; try { h = JSON.parse(localStorage.getItem("eai4-hist") || "[]"); } catch (e) { h = []; }
+  h = h.filter((x) => typeof x === "string" && x.trim()).slice(0, 8);
+  $("#recents").innerHTML = h.length ? h.map((x) => `<button type="button" class="chip" data-chip="${esc(x)}" title="Relancer cette recherche"><span class="horo">◷</span>${esc(x)}</button>`).join("")
+    : '<span class="meta vide">Tes recherches apparaîtront ici.</span>';
+  let sug = [];
+  if (db) sug = qa("SELECT titre FROM conversations WHERE ia != 'documents' ORDER BY date_fin DESC LIMIT 6").map((r) => r.titre).filter(Boolean);
+  $("#chips").innerHTML = sug.map((x) => `<button type="button" class="chip" data-chip="${esc(x.slice(0, 40))}"><span class="horo">💡</span>${esc(x.slice(0, 40))}</button>`).join("");
+  $("#blocIdees").hidden = !sug.length;
+}
+
+// ------------------------------------------------------------------ fil complet, contexte
+function ouvrirFil(conv, cible = null, page = null) {
+  const c = q1("SELECT * FROM conversations WHERE id = ?", [conv]); if (!c) return;
+  const TAILLE = 200;
+  if (page === null) { const o = cible ? q1("SELECT ordre FROM messages WHERE id=?", [cible]) : null; page = o ? Math.floor(o.ordre / TAILLE) : 0; }
+  const msgs = qa("SELECT id, ordre, role, auteur, ts_paris, raw_text, statut, version, remplace, media_type FROM messages WHERE conv=? ORDER BY ordre LIMIT ? OFFSET ?", [conv, TAILLE, page * TAILLE]);
+  const pages = Math.ceil(c.nb_messages / TAILLE);
+  const nav = pages > 1 ? `<div class="ligne">${page > 0 ? `<button class="petit" data-filpage="${conv}:${page - 1}">◀ messages précédents</button>` : ""}<span class="meta">page ${page + 1}/${pages}</span>${page < pages - 1 ? `<button class="petit" data-filpage="${conv}:${page + 1}">messages suivants ▶</button>` : ""}</div>` : "";
+  $("#fil").innerHTML = `<div class="carte"><button class="petit" id="filRetour">◀ retour</button>
+    <h3>${esc(c.titre || c.conv_id)}</h3><div class="meta"><span class="badge">${esc(iaLabel(c.ia))}</span> ${c.nb_messages} messages · du ${esc(dateFr(c.date_debut))} au ${esc(dateFr(c.date_fin))}
+    · horodatage : ${esc(c.statut_horodatage || "?")} · collecteur : ${esc(c.collecteur || "?")}</div>
+    <div class="actions">${c.url ? `<button class="petit" data-url="${esc(c.url)}">Ouvrir chez l'IA</button>` : ""}<button class="petit" data-ctxconv="${conv}">Copier tout le fil</button></div></div>${nav}` +
+    msgs.map((m) => {
+      const long = (m.raw_text || "").length > 4000;
+      return `<div class="msg ${m.role === "user" ? "user" : ""} ${m.id === cible ? "cible" : ""}" id="m${m.id}"><div class="qui">${esc(m.auteur || m.role)} · ${esc(dateFr(m.ts_paris))}${m.version > 1 ? " · correction (l'original reste)" : ""}${m.media_type ? " · " + esc(m.media_type) : ""}</div>
+      <div class="texte">${esc(long ? m.raw_text.slice(0, 4000) + "…" : m.raw_text || (m.media_type ? "[" + m.media_type + " sans texte]" : ""))}</div>
+      <div class="actions">${long ? `<button class="petit" data-tout="${m.id}">afficher tout</button>` : ""}<button class="petit" data-ctx="${m.id}">Copier le contexte</button></div></div>`;
+    }).join("") + nav;
+  montrer("fil", false);
+  if (cible) setTimeout(() => { const e = $("#m" + cible); if (e) e.scrollIntoView({ block: "center" }); }, 50);
+  else window.scrollTo(0, 0);
+}
+function contexte(mid, avant = 3, apres = 3) {
+  const m = q1("SELECT conv, ordre FROM messages WHERE id=?", [mid]); const c = q1("SELECT * FROM conversations WHERE id=?", [m.conv]);
+  const ms = qa("SELECT auteur, role, ts_paris, raw_text FROM messages WHERE conv=? AND ordre BETWEEN ? AND ? ORDER BY ordre", [m.conv, m.ordre - avant, m.ordre + apres]);
+  return `[Contexte tiré d'elephantAI — ${iaLabel(c.ia)} — « ${c.titre || c.conv_id} »${c.url ? " — " + c.url : ""}]\n\n` +
+    ms.map((x) => `${x.auteur || x.role} (${dateFr(x.ts_paris)}) :\n${x.raw_text}`).join("\n\n---\n\n") + "\n\n[Fin du contexte]";
+}
+
+// ------------------------------------------------------------------ par IA
+function vueIA() {
+  const auj = Date.now();
+  $("#iaConvs").innerHTML = "";
+  $("#iaListe").innerHTML = IAS.map((i) => {
+    const jours = i.derniere ? Math.floor((auj - new Date(i.derniere)) / 86400000) : null;
+    return `<div class="carte iacarte" data-ia="${esc(i.id)}"><b>${esc(i.label)}</b><div class="meta">${i.nb_conversations} conversations · ${i.nb_messages.toLocaleString("fr-FR")} messages</div>
+    <div class="meta">du ${esc(dateFr(i.premiere))}<br>au ${esc(dateFr(i.derniere))}</div>${jours !== null && jours > 7 && i.id !== "documents" ? `<div class="alerte">⚠ rien de nouveau depuis ${jours} jours : demande une collecte (Réglages)</div>` : ""}</div>`;
+  }).join("");
+}
+function listeConvs(ia, filtre = "", page = 0) {
+  const T = 100, p = [ia];
+  let w = "c.ia = ?";
+  if (filtre) { w += " AND t.titre_norm LIKE ?"; p.push("%" + normQ(filtre) + "%"); }
+  const n = q1(`SELECT COUNT(*) n FROM conversations c JOIN titres t ON t.conv=c.id WHERE ${w}`, p).n;
+  const rows = qa(`SELECT c.id, c.titre, c.date_debut, c.date_fin, c.nb_messages, c.collecteur FROM conversations c JOIN titres t ON t.conv=c.id WHERE ${w}
+    ORDER BY coalesce(c.date_fin, c.date_debut) DESC LIMIT ${T} OFFSET ${page * T}`, p);
+  $("#iaListe").innerHTML = "";
+  $("#iaConvs").innerHTML = `<div class="carte"><button class="petit" id="iaRetour">◀ toutes les IA</button> <b>${esc(iaLabel(ia))}</b> — ${n} conversation(s)
+    <div class="ligne"><input id="iaFiltre" type="search" placeholder="Filtrer par titre…" value="${esc(filtre)}" data-ia="${esc(ia)}"></div></div>` +
+    rows.map((r) => `<div class="conv" data-fil="${r.id}"><b>${esc(r.titre || "(sans titre)")}</b><div class="meta">${esc(dateFr(r.date_fin || r.date_debut))} · ${r.nb_messages} messages · ${esc(r.collecteur || "")}</div></div>`).join("") +
+    `<div class="ligne">${page > 0 ? `<button class="petit" data-iapage="${esc(ia)}:${page - 1}">◀</button>` : ""}<span class="meta">page ${page + 1}/${Math.max(1, Math.ceil(n / T))}</span>${(page + 1) * T < n ? `<button class="petit" data-iapage="${esc(ia)}:${page + 1}">▶</button>` : ""}</div>`;
+}
+
+// ------------------------------------------------------------------ ce jour-là
+function vueJour(j) {
+  j = j || jourParis(); $("#jDate").value = j;
+  const rows = qa("SELECT m.id, m.conv, m.role, m.auteur, m.ts_paris, substr(m.raw_text,1,1200) raw_text, c.ia, c.titre FROM messages m JOIN conversations c ON c.id=m.conv WHERE m.jour = ? ORDER BY m.ts_paris LIMIT 2000", [j]);
+  const autres = qa("SELECT substr(jour,1,4) an, COUNT(*) n FROM messages WHERE substr(jour,6) = ? AND jour != ? GROUP BY an ORDER BY an DESC", [j.slice(5), j]);
+  $("#jAutres").innerHTML = autres.length ? "Ce même jour, les autres années : " + autres.map((a) => `<button class="lien" data-jour="${a.an}${j.slice(4)}">${a.an} (${a.n})</button>`).join(" ") : "";
+  const parConv = new Map(); rows.forEach((r) => { if (!parConv.has(r.conv)) parConv.set(r.conv, []); parConv.get(r.conv).push(r); });
+  $("#jRes").innerHTML = `<p class="meta">${rows.length} message(s) le ${esc(new Date(j + "T12:00:00").toLocaleDateString("fr-FR", { dateStyle: "full" }))}, dans ${parConv.size} conversation(s).</p>` +
+    [...parConv.values()].map((ms) => `<div class="res"><div class="t"><span class="badge">${esc(iaLabel(ms[0].ia))}</span> <b>${esc(ms[0].titre || "")}</b> · ${ms.length} message(s)</div>` +
+      ms.slice(0, 4).map((m) => `<div class="msg ${m.role === "user" ? "user" : ""}"><div class="qui">${esc(m.auteur || m.role)} · ${esc(dateFr(m.ts_paris))}</div><div class="texte">${esc(m.raw_text.slice(0, 500))}${m.raw_text.length > 500 ? "…" : ""}</div></div>`).join("") +
+      `<div class="actions"><button class="petit" data-fil="${ms[0].conv}" data-cible="${ms[0].id}">Ouvrir le fil</button><button class="petit" data-ctx="${ms[0].id}">Copier le contexte</button></div></div>`).join("");
+}
+function jourVoisin(sens) {
+  const j = $("#jDate").value || jourParis();
+  const r = sens < 0 ? q1("SELECT MAX(jour) j FROM messages WHERE jour < ?", [j]) : q1("SELECT MIN(jour) j FROM messages WHERE jour > ?", [j]);
+  if (r && r.j) vueJour(r.j); else toast("Aucun autre jour actif dans ce sens");
+}
+
+// ------------------------------------------------------------------ médias
+function vueMedias(f = "") {
+  const rows = qa("SELECT * FROM medias WHERE ? = '' OR lower(nom || ' ' || coalesce(chemin_drive,'')) LIKE ? ORDER BY date_modif DESC LIMIT 300", [f, "%" + f.toLowerCase() + "%"]);
+  $("#mRes").innerHTML = `<p class="meta">${rows.length} média(s) catalogués (fichiers sur ton Drive ; la lecture demande d'être connecté à ton compte Google).</p>` +
+    rows.map((m) => `<div class="res"><b>${esc(m.nom)}</b><div class="meta">${esc(m.chemin_drive || "")} · ${esc(m.mime || "")} · ${m.taille ? Math.round(m.taille / 1048576) + " Mo" : ""}</div>
+    <div class="actions">${m.drive_id && /^(video|image|audio)\//.test(m.mime || "") ? `<button class="petit" data-lire="${esc(m.drive_id)}">▶ Lire ici</button>` : ""}
+    ${m.lien ? `<button class="petit" data-url="${esc(m.lien)}">Ouvrir sur Drive</button>` : ""}${m.lien_dossier ? `<button class="petit" data-url="${esc(m.lien_dossier)}">Dossier</button>` : ""}</div></div>`).join("");
+}
+
+// ------------------------------------------------------------------ réglages + collecte
+async function vueReglages() {
+  const r = reglages();
+  $$("input[name=rCnx]").forEach((x) => (x.checked = x.value === r.connexion));
+  $("#rLien").value = r.lien_manifeste || "";
+  $("#rConference").checked = conferenceActive();
+  $("#rLienBloc").hidden = !!PC; $("#rQuitter").hidden = !PC;
+  $("#rDrive").textContent = PC ? (PC.drive ? `Dossier de mise à jour indiqué : ${PC.drive}` : "Aucun dossier de mise à jour indiqué (import manuel).") : "";
+  const man = PC ? PC.cortex_local : await idbGet("manifeste");
+  $("#rBase").textContent = base === "vierge" ? "Base active : ta base (fabriquée à partir de tes exports)." : `Base active : Cortex importée${man ? " · version " + (man.version || "?") : ""}.`;
+  $("#rBascule").textContent = base === "vierge" ? "Passer à la Cortex importée" : "Passer à ma base (exports)";
+}
+async function enregistrerReglages() {
+  const r = reglages();
+  r.connexion = ($("input[name=rCnx]:checked") || {}).value || "sans";
+  r.lien_manifeste = $("#rLien").value.trim();
+  sauverReglages(r);
+  localStorage.setItem("eai4-conference", $("#rConference").checked ? "1" : "0"); appliquerConference();
+  $("#rOk").textContent = "Réglages enregistrés sur cet appareil."; journal("reglages", { connexion: r.connexion, conference: conferenceActive() });
+}
+// v4 : la conférence multi-IA est une fonction FACULTATIVE, coupée par défaut (config.js → fonctions.conference ; choix de l'utilisateur dans Réglages)
+function conferenceActive() { const v = localStorage.getItem("eai4-conference"); return v === null ? !!(EAI_CONFIG.fonctions && EAI_CONFIG.fonctions.conference) : v === "1"; }
+function appliquerConference() {
+  const oui = conferenceActive();
+  $("#modeBascule").hidden = !oui; if (!oui) $("#blocConf").hidden = true;
+  $$('#onglets [data-v="comptes"], #onglets [data-v="journal"]').forEach((b) => (b.hidden = !oui));
+  if (!oui && Conference.mode() === "conference") Conference.setMode("recherche", true);
+}
+// v4 : exporter la base chiffrée (sauvegarde sur Drive, clé USB, carte SD…) — le fichier reste chiffré, rien n'est envoyé
+async function exporterBase() {
+  const m = (x) => ($("#rExpMsg").textContent = x);
+  let buf = base === "vierge" ? await idbGet("vierge") : PC ? await fetch("/api/cortex", { cache: "no-store" }).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null) : await idbGet("cortex");
+  if (!buf) return m("Aucune base à exporter sur cet appareil.");
+  const nom = "cortex-" + jourParis() + ".sqlite.gz.enc";
+  const S = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.SelecteurDocument;
+  if (S && S.enregistrer) {
+    const u = new Uint8Array(buf); let bin = ""; for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+    try { const r = await S.enregistrer({ nom, base64: btoa(bin) }); return m(r && r.ok ? `Base enregistrée (${(r.taille / 1048576).toFixed(1)} Mo).` : "Annulé."); }
+    catch (e) { return m("Enregistrement impossible : " + (e.message || e)); }
+  }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([buf], { type: "application/octet-stream" })); a.download = nom;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  m("Fichier " + nom + " proposé au téléchargement.");
+}
+
+// ------------------------------------------------------------------ navigation
+function montrer(v, majOnglet = true) {
+  $$(".vue").forEach((s) => (s.hidden = s.id !== "v-" + v));
+  if (majOnglet) $$("#onglets button").forEach((b) => b.classList.toggle("actif", b.dataset.v === v));
+  $("#sugg").hidden = true;
+  const grand = v === "ouvrir" || (v === "recherche" && !aCherche);
+  document.body.classList.toggle("grand", grand); document.body.classList.toggle("moyen", v === "ouvrir");
+  document.body.classList.toggle("cortex-ouvert", !!db);
+  if (!db) $("#etatDetail").textContent = "";
+  logoLire(grand);
+}
+let derniereVue = "recherche";
+function onglet(v) {
+  if (!db && ["recherche", "ia", "jour", "medias"].includes(v)) { montrer("ouvrir"); return; }
+  if (v === "conference") return Conference.setMode("conference");
+  if (Conference.mode() === "conference" && ["recherche", "ia", "jour", "medias", "reglages", "aide"].includes(v)) Conference.setMode("recherche", true);
+  if (v === "ameliorations") Ameliorations.rendre(); if (v === "comptes") Comptes.rendre(); if (v === "journal") Conference.vueJournal();
+  derniereVue = v;
+  if (v === "ia") vueIA(); if (v === "jour") vueJour($("#jDate").value); if (v === "medias") vueMedias($("#mQ").value);
+  if (v === "reglages") vueReglages(); if (v === "aide") ouvrirAide(); if (v === "guide") $("#guideContenu").innerHTML = GuideImport.rendre();
+  montrer(v);
+}
+
+function ouvrirAide() { if (!ouvrirAide._f) { ouvrirAide._f = true; ElephantAide.rendre($("#aideSmart")); } $("#aide").innerHTML = AIDE; setTimeout(() => { const q = $("#aideQ"); if (q) q.focus({ preventScroll: true }); }, 50); }
+const AIDE = `<h2>elephantAI v4 — mode d'emploi</h2>
+<p><b>Ce que c'est :</b> ta mémoire de toutes tes IA (ChatGPT, Gemini, Claude, Grok, Le Chat, Perplexity, Copilot, DeepSeek…) dans un seul fichier chiffré, <code>cortex.sqlite.gz.enc</code>, sur ton appareil. Sans IA, sans abonnement, sans serveur, sans compte.</p>
+<h3>Remplir</h3><p>« Guide d'import » : comment demander l'export officiel de chaque IA. « Créer ou compléter ma base » : dépose les fichiers reçus (.zip, .json, .html, .csv, .txt, .md) ou colle une conversation. On peut en rajouter à tout moment, sans doublon.</p>
+<h3>Ouvrir</h3><p>Tape ta phrase de passe. Elle n'est jamais enregistrée ; les apostrophes courbes et les espaces en trop sont acceptés. Une mauvaise phrase est refusée sans rien abîmer.</p>
+<h3>Chercher</h3><ul><li>Des suggestions apparaissent pendant la frappe : mots de ta base, titres de conversations, recherches déjà faites.</li>
+<li>Case <b>Cortex</b> : cherche dans ta mémoire. Case <b>Google</b> (décochée par défaut) : ouvre aussi Google.</li>
+<li><b>Filtres</b> : par IA, période, statut, qui parle, tri.</li></ul>
+<h3>Chaque résultat</h3><p><b>Ouvrir le fil</b> : la conversation entière, à l'endroit trouvé. <b>Copier le contexte</b> : le passage avec les messages autour, prêt à coller dans une autre IA. <b>Ouvrir chez l'IA</b> : le lien d'origine quand il existe.</p>
+<h3>Par IA · Ce jour-là</h3><p>L'historique complet de chaque IA ; tout ce qui s'est dit un jour donné, toutes IA confondues.</p>
+<h3>Sauvegarde</h3><p>Réglages → « Exporter ma base chiffrée » : range le fichier où tu veux (Drive, clé USB, carte SD). Pour le rouvrir ailleurs : « Mettre à jour / importer Cortex », puis ta phrase.</p>
+<h3>Conférence multi-IA (expérimental)</h3><p>Module expérimental, coupé par défaut (Réglages → Fonctions facultatives), proposé pour interpeller les développeurs de modèles de langage. Tu coches des IA, écris une question, et valides chaque envoi : rien ne part sans ton clic. Vérifie les conditions d'utilisation de chaque service avant d'activer. Sans extension : copier-coller assisté.</p>
+<h3>Responsabilité</h3><p>Chaque utilisateur reste responsable de son usage et du respect des conditions de chaque service d'IA. L'appli n'automatise aucun site et ne contourne aucune protection.</p>
+<p class="meta">elephantAI ${VERSION_APPLI} · aucune API payante · aucune connexion par défaut · heures en heure de Paris · licence AGPL-3.0 (ou licence commerciale).</p>`;
+
+// ------------------------------------------------------------------ événements
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("button, .conv, .iacarte, .sugg div"); if (!b) return;
+  const d = b.dataset;
+  if (b.closest("#onglets")) return onglet(d.v);
+  if (d.fil) return ouvrirFil(+d.fil, d.cible ? +d.cible : null);
+  if (d.filpage) { const [c, p] = d.filpage.split(":"); return ouvrirFil(+c, null, +p); }
+  if (d.ctx) return copier(contexte(+d.ctx));
+  if (d.ctxconv) { const c = +d.ctxconv, n = q1("SELECT COUNT(*) n FROM messages WHERE conv=?", [c]).n; const first = q1("SELECT id FROM messages WHERE conv=? ORDER BY ordre LIMIT 1", [c]); return copier(contexte(first.id, 0, n)); }
+  if (d.url) return ouvrirExterne(d.url);
+  if (d.tout) { const m = q1("SELECT raw_text FROM messages WHERE id=?", [+d.tout]); b.closest(".msg").querySelector(".texte").textContent = m.raw_text; b.remove(); return; }
+  if (d.ia && b.classList.contains("iacarte")) return listeConvs(d.ia);
+  if (d.iapage) { const [ia, p] = d.iapage.split(":"); return listeConvs(ia, $("#iaFiltre") ? $("#iaFiltre").value : "", +p); }
+  if (d.chip) { $("#q").value = d.chip; return chercher(d.chip); }
+  if (d.jour) return vueJour(d.jour);
+  if (d.lire) { $("#mLecteur").innerHTML = `<iframe src="https://drive.google.com/file/d/${encodeURIComponent(d.lire)}/preview" allow="autoplay; fullscreen" allowfullscreen></iframe>`; window.scrollTo(0, 0); return; }
+  if (d.per !== undefined) { $$("[data-per]").forEach((x) => x.classList.toggle("on", x === b)); const n = +d.per; $("#fAu").value = n ? jourParis() : ""; $("#fDu").value = n ? jourParis(new Date(Date.now() - n * 86400000)) : ""; return resumeFiltres(); }
+  if (b.parentElement && b.parentElement.id === "sugg") { $("#sugg").hidden = true; if (d.conv) return ouvrirFil(+d.conv); $("#q").value = d.txt; return chercher(d.txt); }
+  switch (b.id) {
+    case "filRetour": return onglet(derniereVue);
+    case "iaRetour": return vueIA();
+    case "btnFiltres": { const f = $("#filtres"); f.hidden = !f.hidden; b.setAttribute("aria-expanded", String(!f.hidden)); b.textContent = f.hidden ? "Filtres ▾" : "Filtres ▴"; return; }
+    case "fIAtout": $$(".fIa").forEach((c) => (c.checked = true)); return resumeFiltres();
+    case "fIArien": $$(".fIa").forEach((c) => (c.checked = false)); return resumeFiltres();
+    case "jPrec": return jourVoisin(-1);
+    case "jSuiv": return jourVoisin(1);
+    case "jAuj": return vueJour(jourParis());
+    case "rSauver": return enregistrerReglages();
+    case "rQuitter": await fetch("/api/arret", { method: "POST" }).catch(() => {}); document.body.innerHTML = "<p style='padding:20px'>elephantAI est fermé. Tu peux fermer cet onglet.</p>"; return;
+    case "btnAide": case "btnAide2": return onglet("aide");
+    case "btnGuide": case "vGuide": case "aideGuide": return onglet("guide");
+    case "gAllerImport": return ouvrirImport();
+    case "vNouvelle": vModeAjout = false; return majVueImport();
+    case "vAjouterCollage": return ajouterCollage();
+    case "vChoisirNatif": return choisirExportsNatif();
+    case "rExporter": return exporterBase();
+    case "btnVerrou": if (db) db.close(); db = null; aCherche = false; $("#btnVerrou").hidden = true; $("#res").innerHTML = ""; return demarrer();
+    case "btnVierge": return ouvrirImport();
+    case "vAnnuler": return montrer("ouvrir");
+    case "vCreer": return creerVierge();
+    case "rBascule": base = base === "vierge" ? "importee" : "vierge"; localStorage.setItem("eai4-base", base); if (db) db.close(); db = null;
+      if (base === "vierge" && !(await idbGet("vierge"))) return montrer("vierge"); return demarrer();
+    case "rRevenir": {
+      if (PC) { const j = await (await fetch("/api/revenir", { method: "POST" })).json(); toast(j.ok ? "Cortex précédente remise" : (j.erreur || "rien à remettre")); return demarrer(); }
+      const p = await idbGet("cortex-precedent"); if (!p) return toast("Pas de Cortex précédente sur cet appareil");
+      const cur = await idbGet("cortex"), curm = await idbGet("manifeste");
+      await idbPut("cortex", p); await idbPut("manifeste", await idbGet("manifeste-precedent")); await idbPut("cortex-precedent", cur); await idbPut("manifeste-precedent", curm);
+      toast("Cortex précédente remise"); return demarrer();
+    }
+  }
+});
+$("#barre").addEventListener("submit", (e) => { e.preventDefault(); $("#sugg").hidden = true; if (Conference.mode() === "conference") return Conference.preparer($("#q").value); chercher($("#q").value); });
+$("#q").addEventListener("input", (e) => { clearTimeout(tSugg); tSugg = setTimeout(() => { if (Conference.mode() !== "conference") suggestions(e.target.value); }, 90); });
+$("#q").addEventListener("keydown", (e) => {
+  const its = $$("#sugg div"); if ($("#sugg").hidden || !its.length) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); selSugg = (selSugg + (e.key === "ArrowDown" ? 1 : -1) + its.length) % its.length; its.forEach((x, i) => x.classList.toggle("sel", i === selSugg)); }
+  else if (e.key === "Enter" && selSugg >= 0) { e.preventDefault(); its[selSugg].click(); }
+  else if (e.key === "Escape") $("#sugg").hidden = true;
+});
+document.addEventListener("click", (e) => { if (!e.target.closest(".champ")) $("#sugg").hidden = true; }, true);
+["cCortex", "cGoogle"].forEach((id) => $("#" + id).addEventListener("change", () => { const r = reglages(); r.cortex = $("#cCortex").checked; r.google = $("#cGoogle").checked; sauverReglages(r); }));
+$$(".fSt, input[name=fQui], input[name=fTri]").forEach((x) => x.addEventListener("change", resumeFiltres));
+["fDu", "fAu"].forEach((id) => $("#" + id).addEventListener("change", () => { $$("[data-per]").forEach((x) => x.classList.remove("on")); resumeFiltres(); }));
+$("#voirPhrase").addEventListener("change", (e) => ($("#phrase").type = e.target.checked ? "text" : "password"));
+$("#formPhrase").addEventListener("submit", async (e) => {
+  e.preventDefault(); const p = $("#phrase").value; if (!p.trim()) return;
+  const btn = e.submitter || $("#formPhrase button"); btn.disabled = true;
+  try { await ouvrir(p); $("#phrase").value = ""; }
+  catch (x) { $("#ouvrirErreur").textContent = x.message || String(x); $("#etat").textContent = "Cortex verrouillée."; journal("phrase_refusee"); Ameliorations.noter("gene", "phrase-refusee"); }
+  finally { btn.disabled = false; }
+});
+$("#jDate").addEventListener("change", (e) => vueJour(e.target.value));
+$("#mQ").addEventListener("input", (e) => vueMedias(e.target.value));
+document.addEventListener("input", (e) => { if (e.target.id === "iaFiltre") { const v = e.target.value, ia = e.target.dataset.ia; clearTimeout(e.target._t); e.target._t = setTimeout(() => { listeConvs(ia, v); const f = $("#iaFiltre"); f.focus(); f.setSelectionRange(v.length, v.length); }, 250); } });
+// (import de Cortex : web/import-cortex.js)
+
+// ------------------------------------------------------------------ IMPORT (v4) : créer ou compléter ma base à partir d'exports / de collages
+// L'import est une étape séparée de l'index : les fichiers sont lus, convertis en conversations, puis seulement écrits dans la base.
+const vZone = $("#vZone"); let vFichiers = [], vCollages = [], vModeAjout = false;
+function majPrets() {
+  const p = []; if (vFichiers.length) p.push(vFichiers.length + " fichier(s) : " + vFichiers.map((f) => f.name).join(", ")); if (vCollages.length) p.push(vCollages.length + " collage(s)");
+  $("#vPrets").textContent = p.length ? "Prêt : " + p.join(" · ") : "Rien de prêt pour l'instant.";
+}
+async function majVueImport() {
+  const existe = !!(await idbGet("vierge"));
+  if (!existe) vModeAjout = false;
+  $("#vModeCreer").hidden = vModeAjout; $("#vModeAjouter").hidden = !vModeAjout;
+  $("#vCreer").textContent = vModeAjout ? "Ajouter à ma base" : "Créer ma base";
+  $("#vChoisirNatif").hidden = !(window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.SelecteurDocument);
+  majPrets();
+}
+async function ouvrirImport() { vModeAjout = !!(await idbGet("vierge")); await majVueImport(); montrer("vierge"); }
+vZone.addEventListener("dragover", (e) => { e.preventDefault(); vZone.classList.add("survol"); });
+vZone.addEventListener("dragleave", () => vZone.classList.remove("survol"));
+vZone.addEventListener("drop", (e) => { e.preventDefault(); vZone.classList.remove("survol"); vFichiers = vFichiers.concat(Array.from(e.dataTransfer.files)); majPrets(); });
+$("#vFichiers").addEventListener("change", (e) => { vFichiers = vFichiers.concat(Array.from(e.target.files)); e.target.value = ""; majPrets(); });
+async function choisirExportsNatif() {
+  try {
+    const r = await Capacitor.Plugins.SelecteurDocument.choisir({ multiple: true });
+    for (const f of (r && r.fichiers) || []) {
+      const rep = await fetch(Capacitor.convertFileSrc("file://" + f.chemin)); if (!rep.ok) throw new Error("HTTP " + rep.status);
+      const buf = await rep.arrayBuffer(); vFichiers.push({ name: f.nom, arrayBuffer: async () => buf });
+    }
+    majPrets();
+  } catch (e) { $("#vJournal").textContent = "Sélecteur Android indisponible : utilise le bouton « Choisir des fichiers ». (" + (e.message || e) + ")"; }
+}
+function ajouterCollage() {
+  const txt = $("#vColle").value; if (!txt.trim()) return toast("Colle d'abord une conversation.");
+  const c = ElephantVierge.coller(txt, $("#vIa").value, $("#vTitre").value);
+  if (!c.length || !c[0].msgs.length) return toast("Rien de lisible dans ce texte.");
+  vCollages.push(...c); $("#vColle").value = ""; $("#vTitre").value = "";
+  toast(`Collage ajouté : ${c[0].msgs.length} message(s).`); majPrets();
+}
+async function creerVierge() {
+  const J = (t) => ($("#vJournal").textContent += "\n" + t);
+  if ($("#vColle").value.trim()) ajouterCollage();
+  if (!vFichiers.length && !vCollages.length) return ($("#vJournal").textContent = "Dépose au moins un export, ou colle une conversation.");
+  let phrase;
+  if (vModeAjout) { phrase = $("#vPA").value; if (!normPhrase(phrase)) return ($("#vJournal").textContent = "Tape la phrase de ta base."); }
+  else {
+    const p1 = $("#vP1").value, p2 = $("#vP2").value;
+    if (normPhrase(p1).length < 8) return ($("#vJournal").textContent = "Choisis une phrase d'au moins 8 caractères.");
+    if (normPhrase(p1) !== normPhrase(p2)) return ($("#vJournal").textContent = "Les deux phrases ne sont pas identiques.");
+    phrase = p1;
+  }
+  $("#vJournal").textContent = "Lecture des exports…"; $("#vCreer").disabled = true;
+  try {
+    if (!SQL) SQL = await initSqlJs({ locateFile: (f) => f });
+    const convs = (await ElephantVierge.lireFichiers(vFichiers, J)).concat(vCollages);
+    if (!convs.length) throw new Error("aucune conversation reconnue (ouvre le guide d'import, ou colle la conversation à la main)");
+    let d;
+    if (vModeAjout) {
+      const ancien = await idbGet("vierge");
+      let clair; try { clair = await dechiffrer(ancien, phrase); } catch (e) { throw new Error("phrase incorrecte : ta base n'a pas été modifiée"); }
+      d = new SQL.Database(new Uint8Array(clair));
+    } else d = ElephantVierge.baseNeuve(SQL);
+    const r = ElephantVierge.ajouter(d, convs, J);
+    J("Chiffrement…");
+    const blob = await chiffrer(d.export(), phrase); d.close();
+    if (vModeAjout) await idbPut("vierge-precedent", await idbGet("vierge"));
+    await idbPut("vierge", blob); base = "vierge"; localStorage.setItem("eai4-base", base);
+    journal("import_exports", { fichiers: vFichiers.length, collages: vCollages.length, conversations: r.conversations, messages: r.messages, ajout: vModeAjout });
+    J((vModeAjout ? "Base complétée" : "Base créée") + ", chiffrée et enregistrée sur cet appareil. Ouverture…");
+    $("#vP1").value = $("#vP2").value = $("#vPA").value = ""; vFichiers = []; vCollages = [];
+    await ouvrir(phrase);
+  } catch (x) { J("Erreur : " + (x.message || x)); }
+  finally { $("#vCreer").disabled = false; majPrets(); }
+}
+
+demarrer().catch((e) => { $("#etat").textContent = "Erreur au démarrage : " + e.message; montrer("ouvrir"); });

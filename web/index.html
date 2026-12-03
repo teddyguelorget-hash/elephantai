@@ -1,0 +1,254 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only — Copyright (c) 2025-2026 Teddy Guelorget -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' 'unsafe-eval' data: blob:; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; frame-src https://drive.google.com https://docs.google.com; img-src 'self' data: blob: https:">
+<title>elephantAI v4</title>
+<meta name="elephantai-app" content="4.0.0">
+<meta name="theme-color" content="#05070c">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="conference.css">
+</head>
+<body>
+<header id="entete">
+<div class="entete-in">
+  <div class="topbar">
+    <div class="brand-mini"><b>elephantAI</b> <span class="v">v4</span></div>
+    <div class="etat-bloc"><i id="etatPoint" class="point" aria-hidden="true"></i><span id="etat" class="etat">Chargement…</span></div>
+    <button id="btnAide" class="btn-icon aide-icone" type="button" title="Aide (marche sans connexion)" aria-label="Aide">?</button>
+    <button id="btnVerrou" class="btn-icon" hidden title="Refermer Cortex (efface la base de la mémoire)" aria-label="Refermer Cortex">🔒</button>
+  </div>
+  <div class="hero" id="hero">
+    <div class="glow" aria-hidden="true"></div>
+    <video id="logoVideo" class="logo" autoplay muted loop playsinline preload="auto" poster="logo-poster.jpg" aria-label="Logo animé : tête d'éléphant robot">
+      <source src="logo-anime.mp4" type="video/mp4">
+    </video>
+    <img id="logoImg" class="logo off" src="logo-poster.jpg" alt="Logo elephantAI, tête d'éléphant robot">
+    <div class="fade" aria-hidden="true"></div>
+  </div>
+  <div class="titre">
+    <h1>elephantAI<em>v4</em></h1>
+    <p>Ta mémoire de toutes tes IA, chez toi, chiffrée</p>
+    <p id="etatDetail" class="detail"></p>
+  </div>
+  <form id="barre" autocomplete="off">
+    <div class="champ">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Chercher dans toutes tes IA…" enterkeyhint="search" autocapitalize="off">
+      <div id="sugg" class="sugg" hidden></div>
+    </div>
+    <button type="submit">Chercher</button>
+  </form>
+  <div id="modeBascule" class="bascule" role="group" aria-label="Mode de la barre">
+    <button type="button" class="seg actif" data-mode="recherche" aria-pressed="true">Recherche</button>
+    <button type="button" class="seg" data-mode="conference" aria-pressed="false">Conférence (expérimental)</button>
+  </div>
+  <div class="bloc" id="blocConf" hidden>
+    <div class="label-sec">Qui participe <span class="note">— rien ne part sans ton clic « Envoyer »</span></div>
+    <div id="cfChoix" class="rang cases"></div>
+    <div id="cfPont" class="meta resume"></div>
+  </div>
+  <div class="bloc" id="blocOptions">
+    <div class="label-sec">Options</div>
+    <div class="rang cases">
+      <label class="chip"><input type="checkbox" id="cCortex" checked><span>Cortex</span></label>
+      <label class="chip"><input type="checkbox" id="cGoogle"><span>Google</span></label>
+      <button type="button" id="btnFiltres" class="chip ghost" aria-expanded="false">Filtres ▾</button>
+    </div>
+    <div id="resumeFiltres" class="meta resume"></div>
+    <div id="filtres" class="filtres" hidden>
+      <fieldset><legend>IA</legend><div id="fIA" class="grille"></div>
+        <button type="button" class="lien" id="fIAtout">tout</button> · <button type="button" class="lien" id="fIArien">rien</button></fieldset>
+      <fieldset><legend>Période</legend>
+        <label>du <input type="date" id="fDu"></label> <label>au <input type="date" id="fAu"></label>
+        <div class="periode"><button type="button" class="chip" data-per="7">7 j</button>
+        <button type="button" class="chip" data-per="30">30 j</button>
+        <button type="button" class="chip" data-per="365">1 an</button>
+        <button type="button" class="chip on" data-per="0">tout</button></div></fieldset>
+      <fieldset><legend>Statut</legend>
+        <label><input type="checkbox" class="fSt" value="verifie" checked> vérifié</label>
+        <label><input type="checkbox" class="fSt" value="intuition" checked> intuition</label>
+        <label><input type="checkbox" class="fSt" value="a_verifier" checked> à vérifier</label>
+        <label><input type="checkbox" class="fSt" value="non_classe" checked> non classé</label></fieldset>
+      <fieldset><legend>Qui parle</legend>
+        <label><input type="radio" name="fQui" value="" checked> tous</label>
+        <label><input type="radio" name="fQui" value="user"> moi</label>
+        <label><input type="radio" name="fQui" value="assistant"> l'IA</label></fieldset>
+      <fieldset><legend>Tri</legend>
+        <label><input type="radio" name="fTri" value="pertinence" checked> pertinence</label>
+        <label><input type="radio" name="fTri" value="recent"> plus récent</label>
+        <label><input type="radio" name="fTri" value="ancien"> plus ancien</label></fieldset>
+    </div>
+  </div>
+  <div class="bloc">
+    <div class="label-sec">Vues</div>
+    <nav id="onglets" class="rang">
+      <button data-v="recherche" class="chip nav actif">Recherche</button>
+      <button data-v="ia" class="chip nav">Par IA</button>
+      <button data-v="jour" class="chip nav">Ce jour-là</button>
+      <button data-v="medias" class="chip nav">Médias</button>
+      <button data-v="comptes" class="chip nav">Mes comptes</button>
+      <button data-v="journal" class="chip nav">Journal</button>
+      <button data-v="ameliorations" class="chip nav">Améliorations</button>
+      <button data-v="reglages" class="chip nav">Réglages</button>
+      <button data-v="guide" class="chip nav">Guide d'import</button>
+      <button data-v="aide" class="chip nav">Aide</button>
+    </nav>
+  </div>
+  <div class="bloc" id="blocRecents">
+    <div class="label-sec">Recherches récentes</div>
+    <div id="recents" class="rang scroll"></div>
+  </div>
+  <div class="bloc bloc-idees" id="blocIdees" hidden>
+    <div class="label-sec">Conversations récentes <span class="note">— touche pour chercher ce titre</span></div>
+    <div id="chips" class="rang scroll"></div>
+  </div>
+</div>
+</header>
+
+<main>
+  <section id="v-ouvrir" class="vue">
+    <div class="carte">
+      <h2>Bienvenue</h2>
+      <div id="premierPas" class="premier-pas">
+        <p>Ta base est vide au départ. Pour la remplir : <b>1.</b> demande l'export de tes IA, <b>2.</b> dépose les fichiers reçus (ou colle une conversation), <b>3.</b> cherche.</p>
+        <p class="import-actions"><button type="button" id="btnVierge">Créer ou compléter ma base</button>
+          <button type="button" id="btnGuide" class="secondaire">Guide d'import (Takeout, ChatGPT…)</button>
+          <button type="button" id="btnAide2" class="secondaire">Aide</button></p>
+      </div>
+      <hr>
+      <h2>Ouvrir Cortex</h2>
+      <p id="ouvrirInfo" class="meta"></p>
+      <form id="formPhrase" autocomplete="off">
+        <input id="phrase" type="password" placeholder="Phrase de passe de Cortex" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <label class="meta"><input type="checkbox" id="voirPhrase"> afficher en tapant</label>
+        <button type="submit">Ouvrir</button>
+      </form>
+      <p id="ouvrirErreur" class="erreur"></p>
+      <hr>
+      <p><b>Mettre à jour / importer Cortex</b> : choisis <code>cortex.sqlite.gz.enc</code> (et, si tu veux, <code>manifeste.json</code> en même temps).</p>
+      <div class="import-actions">
+        <button type="button" id="btnChoisirDrive">Choisir depuis Drive / Fichiers</button>
+        <button type="button" id="btnChoisirStd" class="secondaire">Autre méthode (sélecteur standard)</button>
+      </div>
+      <p class="meta" id="importAide"></p>
+      <input type="file" id="fichierCortex" class="cache-input" accept="*/*" multiple>
+      <ul id="importListe" class="meta"></ul>
+      <p class="meta" id="majInfo"></p>
+    </div>
+  </section>
+
+  <section id="v-conference" class="vue" hidden>
+    <div class="carte" id="cfTete"></div><div id="cfFil"></div><div id="cfActions"></div>
+  </section>
+  <section id="v-comptes" class="vue" hidden>
+    <div class="carte"><h2>Mes comptes</h2>
+      <p class="meta" id="cptPont"></p>
+      <p class="meta">Chacun utilise ses propres comptes. L'appli ne demande ni ne garde <b>aucun mot de passe</b> : tu te connectes sur la vraie page, dans ton vrai navigateur (« Se connecter »), et l'appli retient seulement « connecté » ou « à reconnecter ».</p>
+      <div id="cptListe"></div></div>
+    <div class="carte"><h3>Ajouter une IA</h3>
+      <p class="meta">N'importe quelle IA en compte gratuit : un nom, son adresse web, et les sélecteurs CSS de base (un par ligne). Sans extension, elle marche en copier-coller.</p>
+      <form id="formAjout" autocomplete="off">
+        <label>Nom <input type="text" name="nom" required></label>
+        <label>Adresse web <input type="url" name="adresse" placeholder="https://…" required></label>
+        <label>Identifiant dans Cortex (facultatif, ex. <code>grok</code> ; par défaut : le nom) <input type="text" name="cortex"></label>
+        <label>Zone de saisie (sélecteur CSS) <textarea name="input" rows="2" placeholder="textarea&#10;div[contenteditable=true]"></textarea></label>
+        <label>Bouton Envoyer (facultatif : sinon touche Entrée) <textarea name="send" rows="2"></textarea></label>
+        <label>Dernière réponse (sélecteur CSS) <textarea name="response" rows="2" placeholder=".message.assistant"></textarea></label>
+        <label>Bouton Stop / indicateur « en cours » (facultatif) <textarea name="stop" rows="1"></textarea></label>
+        <button type="submit">Ajouter</button> <span id="ajoutMsg" class="meta"></span>
+      </form>
+      <p><button type="button" class="secondaire" id="btnOptionsExt">Ouvrir les autorisations de l'extension</button></p></div>
+  </section>
+  <section id="v-ameliorations" class="vue" hidden><div id="amContenu"></div></section>
+  <section id="v-journal" class="vue" hidden><div class="carte" id="jnListe"></div></section>
+  <section id="v-recherche" class="vue" hidden><div id="res"></div></section>
+  <section id="v-ia" class="vue" hidden><div id="iaListe"></div><div id="iaConvs"></div></section>
+  <section id="v-fil" class="vue" hidden><div id="fil"></div></section>
+  <section id="v-jour" class="vue" hidden>
+    <div class="ligne"><button id="jPrec" class="petit">◀ jour actif précédent</button>
+      <input type="date" id="jDate"> <button id="jAuj" class="petit">aujourd'hui</button>
+      <button id="jSuiv" class="petit">jour actif suivant ▶</button></div>
+    <div id="jAutres" class="meta"></div><div id="jRes"></div>
+  </section>
+  <section id="v-medias" class="vue" hidden>
+    <input id="mQ" type="search" placeholder="Filtrer les médias (nom, dossier)…">
+    <div id="mLecteur"></div><div id="mRes"></div>
+  </section>
+  <section id="v-reglages" class="vue" hidden>
+    <div class="carte">
+      <h3>Connexion</h3>
+      <label><input type="radio" name="rCnx" value="avec"> Avec connexion : vérifier une nouvelle Cortex à l'ouverture</label><br>
+      <label><input type="radio" name="rCnx" value="sans"> Sans connexion : l'appli marche seule, je mets à jour moi-même</label>
+      <div id="rLienBloc"><label>Lien du manifeste (Android, facultatif)<br><input id="rLien" type="url" placeholder="https://… manifeste.json"></label>
+      <p class="meta">Par défaut, l’appli ne se connecte à rien. Si tu indiques un lien de manifeste (le tien), elle vérifie à l’ouverture s’il existe une nouvelle Cortex. Sinon, importe le fichier à la main.</p></div>
+      <p class="meta" id="rDrive"></p>
+      <p><button id="rSauver">Enregistrer les réglages</button> <span id="rOk" class="meta"></span></p>
+      <h3>Fonctions facultatives</h3>
+      <label><input type="checkbox" id="rConference"> Conférence multi-IA (expérimental, désactivée par défaut : rien ne part sans ton clic, mais elle ouvre les sites des IA)</label>
+      <h3>Sauvegarde</h3>
+      <p><button id="rExporter" class="secondaire">Exporter ma base chiffrée</button> <span id="rExpMsg" class="meta"></span></p>
+      <p class="meta">Le fichier <code>cortex.sqlite.gz.enc</code> reste chiffré avec ta phrase : range-le où tu veux (Drive, clé USB, carte SD).</p>
+      <h3>Base</h3>
+      <p id="rBase" class="meta"></p>
+      <button id="rBascule" class="secondaire"></button>
+      <button id="rRevenir" class="secondaire">Revenir à la Cortex précédente</button>
+      <button id="rQuitter" class="secondaire" hidden>Quitter elephantAI (PC)</button>
+    </div>
+  </section>
+  <section id="v-vierge" class="vue" hidden>
+    <div class="carte">
+      <h2>Importer — remplir ma base</h2>
+      <p class="meta">Tout se passe sur cet appareil : l'appli lit seulement les fichiers que tu choisis ou le texte que tu colles. Elle ne se connecte à aucun site. <button type="button" class="lien" id="vGuide">Comment obtenir mes exports ?</button></p>
+      <div id="vModeCreer">
+        <h3>1. Choisis la phrase de ta nouvelle base</h3>
+        <input id="vP1" type="password" placeholder="Nouvelle phrase (8 caractères ou plus)" autocomplete="new-password"> <input id="vP2" type="password" placeholder="Répète la phrase" autocomplete="new-password">
+      </div>
+      <div id="vModeAjouter" hidden>
+        <h3>1. Tape la phrase de ta base</h3>
+        <input id="vPA" type="password" placeholder="Phrase de ta base" autocomplete="off">
+        <p class="meta">Les conversations déjà présentes sont reconnues et ignorées : aucun doublon. <button type="button" class="lien" id="vNouvelle">Créer plutôt une nouvelle base (remplace l'actuelle)</button></p>
+      </div>
+      <h3>2. Ajoute tes exports</h3>
+      <div id="vZone" class="zone">Glisse ici tes exports (.zip, .json, .html, .csv, .txt, .md) — Google Takeout, ChatGPT, Claude, Grok, DeepSeek, Copilot, Perplexity, Le Chat…<br>
+        <button type="button" id="vChoisirNatif" class="secondaire">Choisir depuis Drive / Fichiers</button> ou <input type="file" id="vFichiers" multiple accept=".zip,.json,.jsonl,.html,.htm,.csv,.txt,.md,application/zip,application/json,text/*"></div>
+      <h3>… et/ou colle une conversation</h3>
+      <div class="collage">
+        <label>IA <select id="vIa"><option value="">deviner</option><option value="chatgpt">ChatGPT</option><option value="gemini">Gemini</option><option value="claude">Claude</option><option value="grok">Grok</option><option value="mistral">Le Chat (Mistral)</option><option value="perplexity">Perplexity</option><option value="copilot">Copilot</option><option value="deepseek">DeepSeek</option><option value="autre">Autre</option></select></label>
+        <label>Titre (facultatif) <input id="vTitre" type="text"></label>
+        <textarea id="vColle" rows="6" placeholder="Colle ici la conversation. Astuce : « Vous : … » avant tes messages, « IA : … » avant les réponses."></textarea>
+        <button type="button" id="vAjouterCollage" class="secondaire">Ajouter ce collage à la liste</button>
+      </div>
+      <p class="meta" id="vPrets">Rien de prêt pour l'instant.</p>
+      <h3>3. Lance</h3>
+      <p><button id="vCreer">Créer ma base</button> <button id="vAnnuler" class="secondaire">Annuler</button></p>
+      <pre id="vJournal" class="meta"></pre>
+    </div>
+  </section>
+  <section id="v-guide" class="vue" hidden><div id="guideContenu"></div></section>
+  <section id="v-aide" class="vue" hidden><div id="aideSmart"></div><details class="carte"><summary><b>Mode d'emploi complet</b></summary><div id="aide"></div></details></section>
+</main>
+<div id="toast" hidden></div>
+<script src="config.js"></script>
+<script src="guide-import.js"></script>
+<script src="aide-questions.js"></script>
+<script src="aide.js"></script>
+<script src="sql-wasm.js"></script>
+<script src="vierge.js"></script>
+<script src="sites.js"></script>
+<script src="pont.js"></script>
+<script src="journal.js"></script>
+<script src="uia-adapter.js"></script>
+<script src="comptes.js"></script>
+<script src="trompe.js"></script>
+<script src="conference.js"></script>
+<script src="ameliorations.js"></script>
+<script src="clavier.js"></script>
+<script src="delta.js"></script>
+<script src="import-cortex.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

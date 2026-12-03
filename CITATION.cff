@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "Si vous utilisez ou citez ce logiciel, merci de le citer comme ci-dessous."
+title: "elephantAI"
+abstract: "Mémoire personnelle, locale et chiffrée de toutes ses conversations avec des IA : import d'exports officiels ou de copier-coller, recherche plein texte hors ligne, sans API payante ni serveur."
+type: software
+authors:
+  - family-names: "Guelorget"
+    given-names: "Teddy"
+    alias: "TedX"
+version: "4.0.0"
+date-released: "2026-12-03"
+license: AGPL-3.0-only
+repository-code: "https://github.com/teddyguelorget-hash/elephantai"
+keywords: ["mémoire personnelle", "IA", "export", "recherche locale", "SQLite FTS5", "chiffrement", "hors ligne"]

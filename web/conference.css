@@ -1,0 +1,31 @@
+/* SPDX-License-Identifier: AGPL-3.0-only — Copyright (c) 2025-2026 Teddy Guelorget */
+/* elephantAI v3.0 — conférence, mes comptes, journal. Même palette que la v2.1 (variables de style.css). */
+.bascule{display:flex;gap:0;margin-top:10px;background:var(--chip);border:1px solid var(--b);border-radius:999px;padding:3px;max-width:340px}
+.bascule .seg{flex:1;background:transparent;color:var(--m);border-radius:999px;padding:7px 12px;font-weight:600}
+.bascule .seg.actif{background:var(--cyan-dim);color:#b6f4ff;box-shadow:inset 0 0 0 1px var(--a)}
+body.mode-conf #barre .champ svg{color:var(--violet)}
+body.mode-conf #barre button[type=submit]{background:var(--violet);color:#120a2a}
+body.mode-conf .entete-in .bloc#blocOptions{display:none}
+.pt{display:inline-block;width:8px;height:8px;border-radius:50%;background:#64748b;vertical-align:middle}
+.pt.ok{background:var(--ok);box-shadow:0 0 6px var(--ok)}.pt.ko{background:var(--ko)}.pt.inc{background:#64748b}
+.cpt{border:1px solid var(--b);background:var(--c);border-radius:12px;padding:10px;margin:8px 0}
+.cpt-l1{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cpt-etat{font-size:13px}.cpt-etat.ok{color:var(--ok)}.cpt-etat.ko{color:var(--ko)}.cpt-etat.inc{color:var(--m)}
+.cpt-tr{margin-left:auto;font-size:11px;color:var(--a);border:1px solid var(--b);border-radius:999px;padding:1px 8px}
+.cpt-l2{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.cpt-uia{display:flex;flex-direction:column;gap:6px;margin-top:8px}.cpt-uia label{display:flex;flex-direction:column;font-size:13px;color:var(--m)}
+#formAjout label{display:flex;flex-direction:column;gap:3px;margin:8px 0;font-size:13px;color:var(--m)}
+#formAjout textarea,.cf-texte,.cf-colle{width:100%;background:var(--chip);color:var(--t);border:1px solid var(--b);border-radius:8px;padding:9px;font:14px/1.4 ui-monospace,Consolas,monospace}
+.cf-tour{margin:14px 0}.cf-tour h3{font-size:15px;color:var(--violet);margin:6px 0}
+.cf-q,.cf-carte,.cf-analyse{background:var(--c);border:1px solid var(--b);border-radius:14px;padding:10px;margin:8px 0}
+.cf-carte[data-etat=a_valider]{border-color:var(--violet);box-shadow:0 0 0 1px var(--violet-dim)}
+.cf-carte[data-etat=recue]{border-color:#1f6f4a}
+.cf-carte[data-etat=session_expiree],.cf-carte[data-etat=limite],.cf-carte[data-etat=erreur]{border-color:#7f2d2d}
+.cf-tete{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.cf-etat{margin-left:auto;font-size:12px;padding:2px 9px;border-radius:999px;background:var(--chip);border:1px solid var(--b);color:var(--m)}
+.cf-etat.e-a_valider{color:#d8c8ff;border-color:var(--violet)}.cf-etat.e-recue{color:var(--ok)}.cf-etat.e-session_expiree,.cf-etat.e-limite,.cf-etat.e-erreur{color:var(--ko)}
+.cf-rep{margin-top:8px;border-left:3px solid var(--a);padding-left:8px}
+.cf-analyse h4{margin:0 0 6px}.cf-analyse h5{margin:10px 0 4px;color:var(--a)}.cf-analyse ul,.cf-analyse ol{margin:4px 0;padding-left:20px}
+.cf-auto{margin-top:8px}.cf-auto summary{cursor:pointer;color:var(--m)}
+.demo-bandeau{background:#3b2a00;color:#fde68a;border:1px solid #92400e;border-radius:8px;padding:6px 10px;margin:8px 0;font-size:13px}
+#blocConf .label-sec{display:block!important}

@@ -1,0 +1,23 @@
+{
+ "conversations": [
+  {
+   "id": "g-0004",
+   "title": "[EXEMPLE FICTIF] Nouveau format",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Question sur les volcans pimpants",
+     "timestamp": "2026-11-29T10:00:00Z"
+    },
+    {
+     "role": "assistant",
+     "content": "Réponse fictive sur les volcans.",
+     "timestamp": "2026-11-29T10:00:05Z"
+    }
+   ]
+  }
+ ],
+ "account": {
+  "email": "exemple@example.com"
+ }
+}

@@ -1,0 +1,34 @@
+# elephantAI — fichiers générés, locaux ou PERSONNELS : ne jamais versionner
+# --- données et index personnels
+donnees-locales/
+mes-exports/
+exports/
+*.enc
+!DEMO/cortex-demo/cortex.sqlite.gz.enc
+*.eaid
+*.sqlite*
+*.db
+*.zip
+*.key
+*.pem
+*.p12
+.env
+manifeste.json
+!DEMO/cortex-demo/manifeste.json
+# --- construction
+node_modules
+.banc/
+extension/paquet-*/
+android/source/www/
+android/source/android/app/src/main/assets/public/
+android/source/android/local.properties
+android/source/android/app/build/
+android/source/android/.gradle/
+android/source/android/build/
+*.apk
+*.aab
+*.jks
+*.keystore
+SOURCE-COMPLET-*.md
+__pycache__/
+*.pyc

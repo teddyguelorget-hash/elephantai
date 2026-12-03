@@ -1,0 +1,1 @@
+{"name":"elephantai-android","version":"1.0.0","private":true,"dependencies":{"@capacitor/android":"^7.6.10","@capacitor/cli":"^7.6.10","@capacitor/core":"^7.6.10","sql.js":"^1.17.0"}}

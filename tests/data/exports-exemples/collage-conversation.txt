@@ -1,0 +1,4 @@
+[EXEMPLE FICTIF]
+Vous : Peux-tu résumer le roman Les Pingouins Volants ?
+IA : C'est un roman inventé pour ce test.
+Vous : Merci beaucoup

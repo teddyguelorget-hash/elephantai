@@ -1,0 +1,53 @@
+[
+ {
+  "id": "6750aaaa-0000-0000-0000-000000000001",
+  "title": "[EXEMPLE FICTIF] Recette de crêpes",
+  "create_time": 1764622800.0,
+  "mapping": {
+   "r": {
+    "id": "r",
+    "message": null,
+    "parent": null,
+    "children": [
+     "a"
+    ]
+   },
+   "a": {
+    "id": "a",
+    "message": {
+     "author": {
+      "role": "user"
+     },
+     "create_time": 1764622800.0,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "Donne-moi une recette de crêpes zorglubines"
+      ]
+     }
+    },
+    "parent": "r",
+    "children": [
+     "b"
+    ]
+   },
+   "b": {
+    "id": "b",
+    "message": {
+     "author": {
+      "role": "assistant"
+     },
+     "create_time": 1764622860.0,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "Voici une recette fictive : farine, œufs, lait."
+      ]
+     }
+    },
+    "parent": "a",
+    "children": []
+   }
+  }
+ }
+]

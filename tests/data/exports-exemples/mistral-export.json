@@ -1,0 +1,28 @@
+{
+ "user": {
+  "id": "u-fictif"
+ },
+ "conversations": [
+  {
+   "id": "mi-0007",
+   "title": "[EXEMPLE FICTIF] Poème",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Écris un poème sur les nuages carrés",
+     "created_at": "2026-11-22T07:00:00Z"
+    },
+    {
+     "role": "assistant",
+     "content": [
+      {
+       "type": "text",
+       "text": "Nuages carrés, exemple fictif."
+      }
+     ],
+     "created_at": "2026-11-22T07:00:03Z"
+    }
+   ]
+  }
+ ]
+}

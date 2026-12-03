@@ -1,0 +1,51 @@
+[
+ {
+  "id": "ds-0005",
+  "title": "[EXEMPLE FICTIF] Calcul",
+  "inserted_at": "2026-11-28T08:00:00",
+  "mapping": {
+   "root": {
+    "id": "root",
+    "parent": null,
+    "children": [
+     "1"
+    ],
+    "message": null
+   },
+   "1": {
+    "id": "1",
+    "parent": "root",
+    "children": [
+     "2"
+    ],
+    "message": {
+     "inserted_at": "2026-11-28T08:00:00+00:00",
+     "fragments": [
+      {
+       "type": "REQUEST",
+       "content": "Combien font 2 plus quadrimol ?"
+      }
+     ]
+    }
+   },
+   "2": {
+    "id": "2",
+    "parent": "1",
+    "children": [],
+    "message": {
+     "inserted_at": "2026-11-28T08:00:10+00:00",
+     "fragments": [
+      {
+       "type": "THINK",
+       "content": "(raisonnement interne ignoré)"
+      },
+      {
+       "type": "RESPONSE",
+       "content": "Quadrimol n'existe pas : exemple fictif."
+      }
+     ]
+    }
+   }
+  }
+ }
+]

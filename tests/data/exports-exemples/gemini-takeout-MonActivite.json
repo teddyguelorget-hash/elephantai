@@ -1,0 +1,23 @@
+[
+ {
+  "header": "Gemini Apps",
+  "title": "Prompted Explique la photosynthèse des fougerolles",
+  "time": "2026-11-27T19:30:00.000Z",
+  "products": [
+   "Gemini Apps"
+  ],
+  "safeHtmlItem": [
+   {
+    "html": "<p>Exemple fictif : la lumière devient énergie.</p>"
+   }
+  ]
+ },
+ {
+  "header": "Recherche",
+  "title": "Recherche non Gemini",
+  "time": "2026-11-27T19:31:00.000Z",
+  "products": [
+   "Search"
+  ]
+ }
+]

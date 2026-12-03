@@ -1,0 +1,47 @@
+elephantAI
+Copyright (c) 2025-2026 Teddy Guelorget (« TedX »)
+
+elephantAI est distribué sous DOUBLE LICENCE :
+  - GNU Affero General Public License v3.0 uniquement (AGPL-3.0-only) — voir LICENSE ;
+  - licence commerciale sur demande — voir COMMERCIAL.md.
+
+Ce logiciel et son architecture (Cortex chiffré local, importateur d'exports officiels,
+aide hors ligne, module de conférence multi-IA à validation explicite, analyseur
+déterministe « La Trompe », correctifs incrémentaux .eaid) ont été conçus et créés
+par Teddy Guelorget, titulaire des droits sur ce dépôt.
+
+Conformément à l'AGPL-3.0 (article 7), toute redistribution ou œuvre dérivée doit conserver
+les mentions de droit d'auteur et la présente mention de paternité.
+
+--------------------------------------------------------------------------------------
+Nom, logo et marques (article 7(e) de l'AGPL : aucune licence de marque n'est accordée)
+--------------------------------------------------------------------------------------
+Le nom « elephantAI » n'est PAS couvert par la licence du code : tous droits réservés.
+
+Le logo « tête d'éléphant mécanique » (web/logo-poster.jpg, web/logo-anime.mp4)
+a été créé par Benjamin pour Teddy Guelorget, et est utilisé avec son accord.
+Il n'est PAS couvert par la licence du code : tous droits réservés.
+
+Une version modifiée du logiciel doit utiliser un autre nom et un autre logo.
+Les icônes d'application (android/.../ic_launcher*, web/icon.svg) et les écrans de
+démarrage sont des éléments d'identité du projet, soumis à la même réserve.
+
+--------------------------------------------------------------------------------------
+Marques de tiers
+--------------------------------------------------------------------------------------
+Gemini et Google sont des marques de Google LLC ; ChatGPT et OpenAI de OpenAI ; Claude
+et Anthropic d'Anthropic PBC ; Grok et xAI de X.AI Corp. ; Mistral et Le Chat de Mistral AI ;
+Perplexity de Perplexity AI, Inc. ; Copilot et Microsoft de Microsoft Corporation ;
+DeepSeek de ses titulaires ; Android de Google LLC. Ces noms ne sont utilisés que pour
+désigner, de façon descriptive, les services dont l'utilisateur importe SES PROPRES exports.
+elephantAI n'est ni affilié, ni parrainé, ni approuvé par ces sociétés, et n'utilise pas leurs logos.
+
+--------------------------------------------------------------------------------------
+Composants tiers (détails et textes de licence : THIRD-PARTY-NOTICES.md)
+--------------------------------------------------------------------------------------
+- sql.js (web/sql-wasm.js, web/sql-wasm.wasm) — MIT — https://github.com/sql-js/sql.js
+  Contient SQLite (domaine public) et du code d'exécution Emscripten (MIT).
+- Capacitor (dépendance de construction Android, non incluse dans le dépôt) — MIT
+- AndroidX / Android Gradle Plugin / Gradle Wrapper (dépendances de construction, intégrées à l'APK) — Apache-2.0
+- Bibliothèque Python « cryptography » (non incluse ; utilisée par core/eai2.py et le serveur PC) — Apache-2.0 OU BSD-3-Clause
+- Python (non inclus ; embarqué dans le zip Windows construit par windows/build.sh) — PSF License
