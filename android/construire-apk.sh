@@ -3,7 +3,7 @@
 # Copyright (c) 2025-2026 Teddy Guelorget
 # Construit un APK Android.
 #   - RELEASE signé (publication) si EAI_KEYSTORE est défini : EAI_KEYSTORE=/chemin/hors-depot/ma-cle.jks EAI_KEYSTORE_MDP_FICHIER=/chemin/mot-de-passe.txt
-#     [EAI_KEY_ALIAS=elephantai]. Build release (non débogable), zipalign puis apksigner (schémas v2+v3), puis apksigner verify.
+#     [EAI_KEY_ALIAS=elephantai] (keystore PKCS12 : mot de passe de la clé = celui du keystore). Build release (non débogable), zipalign puis apksigner (schémas v2+v3), puis apksigner verify.
 #   - sinon DEBUG (clé debug Android de TA machine, ~/.android/debug.keystore) : pour tester seulement.
 # Aucune clé n'est fournie ni attendue dans ce dépôt ; le mot de passe est lu depuis un fichier, jamais affiché (voir docs/ANDROID-CLE-DE-SIGNATURE.md).
 # Usage : android/construire-apk.sh <dossier-web> <sortie.apk> [complete|vierge]
@@ -36,7 +36,7 @@ if [ -n "${EAI_KEYSTORE:-}" ]; then
   NS="$T/android/app/build/outputs/apk/release/app-release-unsigned.apk"
   "$BT/zipalign" -f -p 4 "$NS" "$T/aligne.apk"
   "$BT/apksigner" sign --ks "$EAI_KEYSTORE" --ks-key-alias "${EAI_KEY_ALIAS:-elephantai}" --ks-pass "file:$EAI_KEYSTORE_MDP_FICHIER" \
-    --key-pass "file:$EAI_KEYSTORE_MDP_FICHIER" --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out "$OUT" "$T/aligne.apk"
+    --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out "$OUT" "$T/aligne.apk"
   "$BT/apksigner" verify --verbose "$OUT" | grep -E "^Verifies|Verified using v[123]" || true
   "$BT/apksigner" verify "$OUT"
   rm -f "$OUT.idsig"
