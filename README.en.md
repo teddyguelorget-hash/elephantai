@@ -12,7 +12,7 @@ Latest release: **4.0.3** (calm first screen and guided tour, more faithful impo
 
 ## What it does
 - **Local importer**: `.zip`, `.json`, `.html`, `.csv`, `.txt`/`.md` or pasted text; Google Takeout (Gemini), ChatGPT, Claude, Grok, DeepSeek, Perplexity, Mistral, Copilot, plus a generic JSON reader.
-- **Encrypted database**: SQLite + FTS5 full-text search, gzip, then AES-256-GCM; key from your passphrase with PBKDF2-SHA256 (600,000 iterations), fresh salt and nonce on every save, authenticated versioned header `ELEAIM2`. The passphrase is never stored or logged. **Lost passphrase = unreadable database** (no back door).
+- **Encrypted database**: SQLite + FTS5 full-text search, gzip, then AES-256-GCM; key from your passphrase with Argon2id (64 MiB, 3 passes, RFC 9106) since 4.0.4 — older PBKDF2-SHA256 (600,000 iterations) files stay readable, fresh salt and nonce on every save, authenticated versioned header `ELEAIM2`. The passphrase is never stored or logged. **Lost passphrase = unreadable database** (no back door).
 - **No duplicates** when re-importing a newer export. **Built-in demo** with invented conversations and a public passphrase.
 - **Zero outgoing connection by default, verifiable**: every possible network call is listed in `tests/v4/test-securite.mjs` (the test fails if a new one appears) and bounded by the CSP.
 - Built-in offline help (French), step-by-step export guides.

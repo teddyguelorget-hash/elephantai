@@ -5,7 +5,7 @@
 (function () {
   "use strict";
   const api = globalThis.browser || globalThis.chrome;
-  const VERSION = "4.0.3";
+  const VERSION = "4.0.4";
   const attente = (ms) => new Promise((r) => setTimeout(r, ms));
   const JETON_MINUTES = 5;
 

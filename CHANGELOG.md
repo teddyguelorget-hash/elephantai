@@ -1,5 +1,18 @@
 # Journal des versions — elephantAI
 
+## 4.0.4 — candidat (3 décembre 2026) — finitions après les relectures de la 4.0.3
+- **Chiffrement : Argon2id** (`kdf` 2 de l'en-tête `ELEAIM2`, RFC 9106 : 64 Mio, 3 passes, 1 voie) pour toute base écrite par l'appli ; bornes vérifiées **avant** tout calcul (2–10 passes, 1–4 voies, 19–1024 Mio) ; paramètres authentifiés (AAD). Les fichiers PBKDF2 (4.0.0 → 4.0.3) et `ELEAIM1` restent lisibles. Bibliothèque : hash-wasm 4.13.0 (MIT, WebAssembly embarqué, `web/argon2-wasm.js`), vérifiée contre le vecteur de référence d'Argon2 ; Python (`core/eai2.py`) lit et écrit Argon2id avec `cryptography` ≥ 44 (épinglé à 46.0.3). Nouveaux vecteurs publics Argon2id dans `tests/data/vecteurs-format/`.
+- **Verrouillage automatique** : la base se referme après 15 min sans activité (Réglages : 5, 15, 30 min, 1 h ou jamais).
+- **Module conférence hors des binaires officiels** : `outils/edition_sans_conference.py`, appliqué par défaut par `windows/build.sh` et `android/construire-apk.sh` (`EAI_AVEC_CONFERENCE=1` pour le garder) ; le serveur PC ferme alors `/api/journal` et `/api/relais/*` (404) ; Réglages indique que le module est absent.
+- **Import DeepSeek** : les branches alternatives (réponses régénérées, questions modifiées) sont gardées à part dans « ↳ branches alternatives », comme pour ChatGPT (avant : seul le fil affiché).
+- **Mode Zen** : la ligne « Mise à jour automatique : aucun lien de manifeste réglé » n'apparaît plus sur l'accueil (elle reste dans Réglages) ; état « Pas encore de base sur cet appareil » ; explication de la sauvegarde Cortex raccourcie.
+- **`outils/cortex_delta.py`** : la base déchiffrée est lue en mémoire (`sqlite3.deserialize`) ; plus jamais de repli sur le dossier temporaire du disque.
+- **Aide** : fiches mises à jour (Argon2id, verrouillage automatique, conférence absente des binaires, branches DeepSeek).
+- **Docs** : FORMAT-CORTEX (kdf 2), ARCHITECTURE, MODELE-DE-MENACE, SECURITY, EXPERIMENTAL, README (FR/EN), THIRD-PARTY-NOTICES, `docs/NOTES-DE-VERSION-v4.0.4.md`.
+- Tests : `tests/v4/test-v404.mjs` (sans navigateur) et `tests/v3/test-v404-ui.mjs` (navigateur).
+- Version 4.0.4, Android versionCode 43.
+- **Pas encore fait** (raisons dans les notes de version) : APK reproductible octet pour octet, signature Authenticode des binaires Windows, `unsafe-inline` sur Android (imposé par Capacitor), corpus de fidélité sur de vrais exports, OCR/PDF, audit cryptographique externe.
+
 ## 4.0.3 — 3 décembre 2026 — réponses aux relectures externes
 - **Premier lancement** : sans base, la barre de recherche, les filtres et les onglets vides sont cachés ; bouton « Essayer avec la base de démo » (conversations inventées, phrase publique, ouverte en mémoire seulement, export refusé).
 - **Création de base** : avertissement « phrase perdue = base illisible » sous le champ, estimation de robustesse de la phrase, conseil d'exporter une sauvegarde chiffrée juste après la création.

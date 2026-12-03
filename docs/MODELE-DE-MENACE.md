@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only — Copyright (c) 2025-2026 Teddy Guelorget -->
-# Modèle de menace (4.0.3)
+# Modèle de menace (4.0.4)
 
 Ce que elephantAI protège, contre qui, et ce qu'il **ne protège pas**. Les points marqués *(testé)* sont vérifiés par la suite automatique.
 
@@ -9,7 +9,7 @@ L'historique de conversations de l'utilisateur avec ses IA : son contenu, et le 
 ## Contre quoi elephantAI protège
 | Menace | Protection |
 |---|---|
-| Vol ou copie du fichier Cortex (clé USB, Drive, carte SD) | AES-256-GCM, clé PBKDF2-SHA256 ≥ 600 000 itérations, sel neuf à chaque enregistrement *(testé)* |
+| Vol ou copie du fichier Cortex (clé USB, Drive, carte SD) | AES-256-GCM ; clé **Argon2id** 64 Mio (résistant aux GPU/ASIC) depuis 4.0.4, PBKDF2-SHA256 ≥ 600 000 itérations pour les fichiers antérieurs ; sel neuf à chaque enregistrement ; bornes vérifiées avant calcul *(testé)* |
 | Modification discrète du fichier ou de son en-tête (affaiblir les itérations…) | en-tête authentifié (AAD), bornes d'itérations vérifiées avant calcul *(testé)* |
 | Fuite par le réseau | aucun appel réseau non déclaré : inventaire exact *(testé)*, CSP bornée sans `unsafe-eval` *(testé)*, aucune télémétrie |
 | Une autre page web qui parle au serveur PC local | écoute 127.0.0.1 seulement, contrôle Host, Origin limitée à l'appli elle-même (même port) *(testé)* |
@@ -17,7 +17,8 @@ L'historique de conversations de l'utilisateur avec ses IA : son contenu, et le 
 | Texte des recherches lisible dans le stockage du navigateur (non chiffré) | depuis 4.0.3 : historique gardé en mémoire seulement par défaut, persistant uniquement si l'utilisateur le coche ; le journal ne contient plus le texte des recherches *(testé)* |
 | Script injecté dans la page (XSS) | texte échappé partout ; liens importés limités à http(s) ; sur PC, CSP stricte par en-tête sans `unsafe-inline` *(testé)* ; sur Android, `unsafe-inline` reste nécessaire au pont Capacitor |
 | Fichier d'import piégé (archive démesurée) | bornes zip : nombre d'entrées, taille décompressée par entrée et au total *(testé)* |
-| Envoi d'un message à une IA à l'insu de l'utilisateur (module conférence, coupé par défaut) | clic humain (`isTrusted`) + jeton à usage unique lié au texte exact *(testé)* |
+| Appareil laissé déverrouillé, base ouverte | 4.0.4 : **verrouillage automatique** après 15 min sans activité (5, 15, 30, 60 min ou jamais) ; 🔒 à tout moment ; la phrase n'est jamais gardée *(testé)* |
+| Envoi d'un message à une IA à l'insu de l'utilisateur (module conférence : coupé par défaut, absent des binaires officiels depuis 4.0.4) | clic humain (`isTrusted`) + jeton à usage unique lié au texte exact *(testé)* |
 
 ## Ce que elephantAI ne protège PAS
 - **Une phrase faible** : la dérivation ralentit l'attaque, elle ne la rend pas impossible. L'appli affiche une estimation de robustesse, elle n'interdit rien au-delà de 8 caractères.

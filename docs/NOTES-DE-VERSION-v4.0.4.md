@@ -1,0 +1,26 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only — Copyright (c) 2025-2026 Teddy Guelorget -->
+# elephantAI 4.0.4 — notes de version (candidat, 3 décembre 2026)
+
+Version de **finition** après les relectures de la 4.0.3. Installation par-dessus la 4.0.3 (Android versionCode 43, même clé de signature). Tes bases existantes s'ouvrent telles quelles.
+
+## Pour toi, utilisateur
+- **Chiffrement renforcé (Argon2id)** : quand l'appli enregistre ta base, la clé est maintenant dérivée de ta phrase par Argon2id (64 Mio de mémoire, 3 passes) : bien plus coûteux à attaquer avec des cartes graphiques que l'ancien PBKDF2. Tes anciennes bases s'ouvrent toujours ; elles passent en Argon2id au prochain enregistrement.
+  - ⚠ Une base enregistrée par la 4.0.4 ne s'ouvre plus dans une 4.0.3 (message « mets elephantAI à jour ») : mets à jour tous tes appareils.
+- **Verrouillage automatique** : la base se referme toute seule après 15 min sans activité (Réglages : 5, 15, 30 min, 1 h ou jamais). Il suffit de retaper ta phrase.
+- **Accueil encore plus calme** : la ligne technique « aucun lien de manifeste réglé » a disparu de l'accueil (elle reste dans Réglages) ; « Pas encore de base sur cet appareil » ; explication de la sauvegarde plus courte.
+- **DeepSeek** : comme pour ChatGPT, les réponses régénérées ne sont plus perdues : elles sont rangées à part, dans « ↳ branches alternatives ».
+- **Le module expérimental de conférence multi-IA n'est plus dans l'APK ni dans les versions PC officielles.** L'appli ne contient donc plus aucun code qui ouvre ou pilote un site d'IA.
+
+## Pour les développeurs et relecteurs
+- Format : `kdf` = 2 (Argon2id, RFC 9106) dans l'en-tête `ELEAIM2` ; paramètres t | p | mémoire (Mio) à la place des itérations, authentifiés (AAD) et bornés **avant** calcul (t 2–10, p 1–4, 19–1024 Mio). Spécification : `docs/FORMAT-CORTEX.md` ; vecteurs publics Argon2id + vecteur de référence d'Argon2 dans `tests/data/vecteurs-format/vecteurs.json`.
+- Bibliothèque : hash-wasm 4.13.0 (MIT), fichier `dist/argon2.umd.min.js` copié tel quel dans `web/argon2-wasm.js` (WebAssembly embarqué, aucun réseau ; la CSP autorise déjà `wasm-unsafe-eval` pour sql.js). Python : `cryptography` ≥ 44 (épinglé 46.0.3) ; `core/eai2.py` écrit PBKDF2 par défaut (compilateur lisible par toute 4.0.x), Argon2id sur demande.
+- Édition sans conférence : `outils/edition_sans_conference.py` (sur une copie de `web/`), appliqué par `windows/build.sh` et `android/construire-apk.sh` ; `EAI_AVEC_CONFERENCE=1` pour construire avec. Serveur PC : `/api/journal` et `/api/relais/*` → 404 sans le module.
+- `outils/cortex_delta.py` : base déchiffrée lue par `sqlite3.deserialize` (aucun fichier temporaire) ; refus s'il n'y a ni `deserialize` ni `/dev/shm`.
+- Tests : `tests/v4/test-v404.mjs`, `tests/v3/test-v404-ui.mjs` ; la suite complète tourne avec `tests/lancer-tous-les-tests.sh`.
+
+## Pas encore fait (et pourquoi)
+- **APK reproductible octet pour octet** : non atteint (voir `docs/CONSTRUIRE-ET-VERIFIER.md`, section 4.0.4) ; l'archive web, elle, est reproductible et vérifiable.
+- **Signature Authenticode** (Windows) : demande un certificat de signature de code acheté auprès d'une autorité (organisation ou individu vérifié) ; un certificat auto-signé n'apporterait rien face à SmartScreen. Les binaires Windows restent vérifiables par SHA-256 et par la signature GPG des sommes.
+- **`unsafe-inline` sur Android** : le pont Capacitor injecte son script en ligne dans la page ; PC et web n'en ont plus besoin.
+- **Corpus de fidélité sur de vrais exports** : l'outil d'anonymisation existe (`outils/anonymiser_export.py`) ; il faut des exports réels fournis par des utilisateurs volontaires.
+- **OCR / PDF**, **audit cryptographique externe**, **interface en anglais** : étapes suivantes.

@@ -15,12 +15,12 @@ La version 4.0.0 est la **première base publique** du projet : elle est livrée
 - **Aide intégrée hors ligne** : bouton « ? » disponible dès l'installation, avant toute base ou connexion. Barre de recherche intelligente (plus de 90 fiches en français : installation, premier lancement, Google Takeout, export de chaque IA, stockage, confidentialité, dépannage…), tolérante aux fautes de frappe et à la dictée vocale du clavier. Aucun serveur, aucune API.
 - **Guide d'export pas à pas** pour chaque IA, avec ce qu'il faut faire quand un service ne propose pas d'export (copier-coller).
 - **Importateur local** : fichiers `.zip`, `.json`, `.html`, `.csv`, `.txt`/`.md`, ou texte collé. Formats reconnus : Google Takeout « Mon activité » Gemini (JSON et HTML), ChatGPT, Claude, Grok, DeepSeek, Perplexity, Mistral, Copilot (CSV), plus un lecteur générique pour les JSON inconnus.
-- **Base chiffrée** : SQLite + recherche plein texte FTS5, compressée puis chiffrée en AES-256-GCM (clé dérivée de ta phrase secrète, PBKDF2-SHA256, 600 000 itérations ; sel et nonce aléatoires neufs à chaque enregistrement ; en-tête versionné `ELEAIM2` authentifié, prêt pour une migration future du KDF ; les bases `ELEAIM1` existantes restent lisibles). La phrase n'est jamais enregistrée ni journalisée.
+- **Base chiffrée** : SQLite + recherche plein texte FTS5, compressée puis chiffrée en AES-256-GCM (clé dérivée de ta phrase secrète par **Argon2id** — 64 Mio, 3 passes, RFC 9106 — depuis la 4.0.4 ; les fichiers plus anciens, en PBKDF2-SHA256 600 000 itérations, restent lisibles ; sel et nonce aléatoires neufs à chaque enregistrement ; en-tête versionné `ELEAIM2` authentifié ; les bases `ELEAIM1` existantes restent lisibles). **Verrouillage automatique** après 15 min sans activité (réglable). La phrase n'est jamais enregistrée ni journalisée.
 - **Ajout sans doublon** : tu peux réimporter un export plus récent, seuls les nouveaux messages sont ajoutés (comparaison exacte, aucune empreinte courte).
 - **Démo intégrée** : « Essayer avec la base de démo » ouvre des conversations inventées (phrase publique), en mémoire seulement, pour voir l'appli avant d'importer quoi que ce soit.
 - **Sauvegarde** : « Exporter ma base chiffrée » (Réglages) produit un fichier chiffré que tu ranges où tu veux (carte SD, clé USB, ton propre cloud).
 - **Zéro connexion sortante par défaut, vérifiable** : le cœur de l'appli (import, index, recherche, aide) ne contient aucun code réseau. Les seules connexions possibles sont listées et justifiées une par une dans `tests/v4/test-securite.mjs` (le test échoue si une nouvelle apparaît) et bornées par la CSP de `web/index.html` : l'appli elle-même, `127.0.0.1` (serveur local PC) et, **seulement si tu colles un lien Google Drive**, le téléchargement de TON fichier chiffré. Sur Android, la permission INTERNET sert uniquement à ce téléchargement à la demande. Ce ne sont pas des appels réseau, mais des **pages que tu ouvres toi-même** : la case « Google » de la recherche (décochée par défaut) ouvre `google.com` avec ta recherche, le lecteur Drive s'affiche si tu colles un lien Drive, et le module conférence (coupé par défaut) ouvre les sites des IA.
-- **Module « conférence multi-IA » (expérimental)**, facultatif, séparé et **désactivé par défaut** (Réglages). Il n'envoie jamais rien sans un clic de validation de ta part. Voir ci-dessous.
+- **Module « conférence multi-IA » (expérimental)** : **absent des binaires officiels depuis la 4.0.4** (APK, Linux, Windows). Il reste dans le code source, isolé et désactivé par défaut, pour qui le construit soi-même (`EAI_AVEC_CONFERENCE=1`). Il n'envoie jamais rien sans un clic de validation de ta part. Voir ci-dessous.
 
 ## Ce que la v4 ne fait PAS (volontairement)
 
@@ -177,7 +177,9 @@ Les procédures changent souvent : l'Aide et le guide intégrés indiquent la da
 - elephantAI n'est ni affilié, ni parrainé, ni approuvé par Google, OpenAI, Anthropic, xAI, Mistral AI, Perplexity, Microsoft, DeepSeek ou tout autre service cité : leurs noms sont des marques de leurs titulaires, utilisés uniquement pour dire d'où viennent les exports que TU importes.
 - Ce dépôt ne contient **aucune conversation réelle** ni aucune donnée personnelle : les exemples (`tests/data/`, `DEMO/`) sont fictifs.
 
-### ⚠️ Module « conférence multi-IA » (expérimental, désactivé par défaut)
+### ⚠️ Module « conférence multi-IA » (expérimental, hors binaires officiels depuis la 4.0.4)
+
+Depuis la 4.0.4, les binaires officiels sont construits **sans** ce module (`outils/edition_sans_conference.py`, appliqué par `windows/build.sh` et `android/construire-apk.sh`) : hors de ce module, l'appli n'automatise aucun site. Pour le garder dans un binaire que tu construis toi-même : `EAI_AVEC_CONFERENCE=1`.
 
 Ce module est **expérimental**. Il est proposé pour **interpeller les développeurs de modèles de langage** : un utilisateur devrait pouvoir, sous son seul contrôle, faire dialoguer les IA dont il est déjà client.
 

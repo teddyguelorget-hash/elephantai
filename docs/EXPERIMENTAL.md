@@ -1,6 +1,10 @@
 # Module expérimental : conférence multi-IA
 
-La **conférence multi-IA** (fichiers `web/conference.js`, `web/conference.css`, `extension/`, ponts associés) est un module **expérimental**, **désactivé par défaut**.
+La **conférence multi-IA** (fichiers `web/conference.js`, `web/conference.css`, `extension/`, ponts associés) est un module **expérimental**, **désactivé par défaut**, et, depuis la 4.0.4, **absent des binaires officiels** (APK, Linux, Windows).
+
+## Binaires officiels : sans ce module (4.0.4)
+
+`outils/edition_sans_conference.py` retire le module d'une copie du dossier `web/` au moment de construire (fichiers `conference.js`, `conference.css`, `comptes.js`, `journal.js`, `pont.js`, `sites.js`, `trompe.js`, `uia-adapter.js`) et le remplace par `sans-conference.js` (remplaçants vides). `windows/build.sh` et `android/construire-apk.sh` l'appliquent par défaut ; le serveur PC répond alors 404 sur `/api/journal` et `/api/relais/*`. Pour construire un binaire AVEC le module : `EAI_AVEC_CONFERENCE=1`. Testé par `tests/v4/test-v404.mjs`.
 
 ## But
 
