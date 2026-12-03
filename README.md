@@ -1,5 +1,7 @@
 # elephantAI v4
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24766175.svg)](https://doi.org/10.5281/zenodo.24766175)
+
 **Ta mémoire de conversations avec les IA, sur ton appareil, hors ligne et chiffrée.**
 
 elephantAI rassemble dans une seule base locale (« Cortex ») les conversations que tu as eues avec différentes IA (Gemini, ChatGPT, Claude, Grok, Mistral, Perplexity, Copilot, DeepSeek…), à partir des **exports officiels** que chaque service te donne, ou d'un simple **copier-coller**. Tu peux ensuite tout rechercher en quelques millisecondes, sans connexion.
@@ -106,7 +108,7 @@ Signale une faille **en privé** via [GitHub Security Advisories](https://github
 
 ## Auteur
 
-**Teddy Guelorget** (« TedX ») — compte GitHub [`teddyguelorget-hash`](https://github.com/teddyguelorget-hash). Voir `CITATION.cff` pour citer le projet.
+**Teddy Guelorget** (« TedX ») — compte GitHub [`teddyguelorget-hash`](https://github.com/teddyguelorget-hash). Voir `CITATION.cff` pour citer le projet. DOI de cette version : [10.5281/zenodo.24766176](https://doi.org/10.5281/zenodo.24766176) (concept DOI, toutes les versions : [10.5281/zenodo.24766175](https://doi.org/10.5281/zenodo.24766175)).
 
 ## Licence : double licence AGPL-3.0 + commerciale
 
