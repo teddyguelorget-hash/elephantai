@@ -15,6 +15,9 @@ identifiers:
     value: "10.5281/zenodo.24766175"
     description: "Concept DOI (toutes les versions) — DOI à citer de préférence"
   - type: doi
+    value: "10.5281/zenodo.24767700"
+    description: "DOI de la version 4.0.2"
+  - type: doi
     value: "10.5281/zenodo.24766176"
     description: "DOI de la version 4.0.1"
 license: AGPL-3.0-only

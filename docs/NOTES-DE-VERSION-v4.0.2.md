@@ -2,7 +2,7 @@
 
 Date : 3 décembre 2026 (heure de Paris).
 Release GitHub : https://github.com/teddyguelorget-hash/elephantai/releases/tag/v4.0.2
-Archivage Zenodo : DOI « toutes versions » [10.5281/zenodo.24766175](https://doi.org/10.5281/zenodo.24766175) (la v4.0.2 y apparaît comme nouvelle version).
+Archivage Zenodo : DOI de cette version [10.5281/zenodo.24767700](https://doi.org/10.5281/zenodo.24767700) ; DOI « toutes versions » [10.5281/zenodo.24766175](https://doi.org/10.5281/zenodo.24766175).
 
 ## Ce qui change
 

@@ -4,18 +4,20 @@ Ce texte précise ce que les publications actuelles (GitHub et Zenodo) permetten
 
 ## Ce que le DOI Zenodo prouve
 
-Le dépôt [Zenodo](https://zenodo.org/records/24766176) (version 4.0.1) porte :
+Le dépôt Zenodo porte :
 
-- le **DOI de version** [10.5281/zenodo.24766176](https://doi.org/10.5281/zenodo.24766176) ;
+- un **DOI par version** : [10.5281/zenodo.24767700](https://doi.org/10.5281/zenodo.24767700) pour la [v4.0.2](https://zenodo.org/records/24767700), [10.5281/zenodo.24766176](https://doi.org/10.5281/zenodo.24766176) pour la [v4.0.1](https://zenodo.org/records/24766176) ;
 - le **DOI concept** (« toutes les versions », à citer de préférence) [10.5281/zenodo.24766175](https://doi.org/10.5281/zenodo.24766175).
 
-Ce DOI atteste le **contenu** et la **date de dépôt** de l'archive source déposée (le zip source de la v4.0.1, tel qu'enregistré par Zenodo). Il ne prouve pas, à lui seul, la **titularité** (qui est l'auteur, qui détient les droits). Il ne prouve pas non plus l'authenticité des binaires : **les binaires ne sont pas archivés sur Zenodo**. Cette archive ne contient que le zip source.
+Chaque DOI de version atteste le **contenu** et la **date de dépôt** de l'archive source déposée pour cette version (le zip source du tag, tel qu'enregistré par Zenodo). Il ne prouve pas, à lui seul, la **titularité** (qui est l'auteur, qui détient les droits). Il ne prouve pas non plus l'authenticité des binaires : **les binaires ne sont pas archivés sur Zenodo**. Cette archive ne contient que le zip source.
 
 ## Binaires et source
 
 Les binaires officiels (APK release, exécutables Linux et Windows, paquet `.deb`, archive web) ont été publiés avec la release [v4.0.0](https://github.com/teddyguelorget-hash/elephantai/releases/tag/v4.0.0) et repris à l'identique dans la [v4.0.1](https://github.com/teddyguelorget-hash/elephantai/releases/tag/v4.0.1) (mêmes empreintes SHA-256). La v4.0.1 n'apporte aucun changement fonctionnel : elle sert à l'archivage Zenodo. Seuls le numéro de version, le CHANGELOG, `CITATION.cff` et le zip source diffèrent.
 
-C'est documenté dans la release, mais **sans build reproductible, rien ne prouve que ces binaires correspondent au source** archivé. Un build reproductible est le palier suivant ; il n'est pas en place aujourd'hui.
+La v4.0.2 (accueil replié « J'ai déjà une sauvegarde Cortex ») a des binaires **reconstruits** depuis le tag `v4.0.2`, publiés dans la [release v4.0.2](https://github.com/teddyguelorget-hash/elephantai/releases/tag/v4.0.2) ; l'APK est signée avec la même clé.
+
+C'est documenté dans les releases, mais **sans build reproductible, rien ne prouve que ces binaires correspondent au source** archivé. Un build reproductible est le palier suivant ; il n'est pas en place aujourd'hui.
 
 ## Où sont publiées les empreintes
 
