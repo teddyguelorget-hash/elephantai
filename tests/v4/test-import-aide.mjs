@@ -123,7 +123,7 @@ for (const f of ["vierge.js", "aide.js", "aide-questions.js", "guide-import.js"]
 }
 const cfg = require(W + "/config.js");
 ok("config : conférence multi-IA coupée par défaut", cfg.fonctions.conference === false);
-ok("réglages par défaut : aucune connexion, Google décoché", /const REG_DEF = \{ connexion: "sans", lien_manifeste: "", cortex: true, google: false \}/.test(app));
+ok("réglages par défaut : aucune connexion, Google décoché", /const REG_DEF = \{ connexion: "sans", lien_manifeste: "", cortex: true, google: false, historique: false \}/.test(app)); // 4.0.3 : historique des recherches non persistant par défaut
 ok("index.html : bouton Aide présent dans la barre du haut (avant toute base)", /id="btnAide"/.test(fs.readFileSync(W + "/index.html", "utf8")));
 const html = fs.readFileSync(W + "/index.html", "utf8"); const scripts = [...html.matchAll(/<script src="([\w-]+)\.js"><\/script>/g)].map((m) => m[1]).filter((m) => m !== "sql-wasm");
 ok("index.html et config.modules : même ordre de modules", JSON.stringify(scripts) === JSON.stringify(cfg.modules), scripts.join(","));

@@ -197,6 +197,8 @@
       <p><button id="rSauver">Enregistrer les réglages</button> <span id="rOk" class="meta"></span></p>
       <h3>Fonctions facultatives</h3>
       <label><input type="checkbox" id="rConference"> Conférence multi-IA (expérimental, désactivée par défaut : rien ne part sans ton clic, mais elle ouvre les sites des IA)</label>
+      <label><input type="checkbox" id="rHistorique"> Garder mes recherches récentes sur cet appareil (stockées <b>en clair</b> dans le navigateur ; sinon elles sont oubliées à la fermeture)</label>
+      <p><button type="button" id="rEffacerHist" class="secondaire">Effacer mes recherches récentes</button></p>
       <h3>Sauvegarde</h3>
       <p><button id="rExporter" class="secondaire">Exporter ma base chiffrée</button> <span id="rExpMsg" class="meta"></span></p>
       <p class="meta">Le fichier <code>cortex.sqlite.gz.enc</code> reste chiffré avec ta phrase : range-le où tu veux (Drive, clé USB, carte SD).</p>
@@ -219,6 +221,7 @@
       </div>
       <div id="vModeAjouter" hidden>
         <h3>1. Tape la phrase de ta base</h3>
+        <p class="meta" id="vSource"></p>
         <input id="vPA" type="password" placeholder="Phrase de ta base" autocomplete="off">
         <p class="meta">Les conversations déjà présentes sont reconnues et ignorées : aucun doublon. <button type="button" class="lien" id="vNouvelle">Créer plutôt une nouvelle base (remplace l'actuelle)</button></p>
       </div>

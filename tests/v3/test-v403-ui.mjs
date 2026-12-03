@@ -63,6 +63,55 @@ try {
   ok("démo ouverte pendant le chargement : l'état reste « Démo fictive ouverte » (pas écrasé par le démarrage)", /Démo fictive/.test(await p2.$eval("#etat", (e) => e.textContent)));
   await ctx2.close();
 } catch (x) { ok("démo pendant le chargement : sans exception", false, x.stack); }
+// 6) revue externe (Claude) : surlignage, liens importés, recherches en clair, restauration puis complément, retour arrière
+try {
+  const ctx3 = await br.createBrowserContext(); const p3 = await ctx3.newPage();
+  await p3.emulate({ viewport: { width: 1200, height: 900, isMobile: false, hasTouch: false, deviceScaleFactor: 1 } });
+  p3.on("pageerror", (e) => erreurs.push(e.message)); const dialogues = []; p3.on("dialog", (dl) => { dialogues.push(dl.message()); dl[p3._refuser ? "dismiss" : "accept"](); });
+  await p3.goto(sv.url, { waitUntil: "networkidle0" }); await p3.waitForFunction(() => /Pas encore/.test(document.querySelector("#etat").textContent), { timeout: 30000 });
+  const ex = await p3.evaluate(() => [extrait("AT&T example", "amp"), extrait("<b>test</b>", "test mark")]);
+  ok("surlignage : posé sur le texte brut, jamais dans une entité (« AT&amp;T ex<mark>amp</mark>le »)", ex[0] === "AT&amp;T ex<mark>amp</mark>le", ex[0]);
+  ok("surlignage : « test mark » ne crée pas de fausse balise (« &lt;b&gt;<mark>test</mark>&lt;/b&gt; »)", ex[1] === "&lt;b&gt;<mark>test</mark>&lt;/b&gt;", ex[1]);
+  ok("liens importés : javascript: et data: refusés, https accepté", await p3.evaluate(() => lienSur("javascript:alert(1)") === null && lienSur("data:text/html,x") === null && lienSur("https://chatgpt.com/c/1") === "https://chatgpt.com/c/1"));
+  // restauration d'une sauvegarde (la Cortex de démo, phrase publique) dans le slot « Cortex importée », puis « Créer ou compléter ma base »
+  await p3.evaluate(async () => { const r = await fetch("DEMO/cortex.sqlite.gz.enc"); await idbPut("cortex", await r.arrayBuffer()); localStorage.setItem("eai4-base", "importee"); });
+  await p3.reload({ waitUntil: "networkidle0" }); await wait(1500);
+  await p3.evaluate(() => document.querySelector("#btnVierge").click()); await wait(600);
+  ok("restauration → « Créer ou compléter ma base » propose de COMPLÉTER la Cortex restaurée (4.0.2 : base neuve)", await p3.evaluate(() => !document.querySelector("#vModeAjouter").hidden && document.querySelector("#vModeCreer").hidden && /Cortex restaurée/.test(document.querySelector("#vSource").textContent)));
+  await p3.type("#vPA", "phrase-de-demo-elephantai-publique");
+  await (await p3.$("#vFichiers")).uploadFile(B.RACINE + "/tests/data/exports-exemples/claude-conversations.json"); await wait(400);
+  await p3.evaluate(() => document.querySelector("#vCreer").click());
+  await p3.waitForFunction(() => typeof db !== "undefined" && db && /Base vierge ouverte/.test(document.querySelector("#etat").textContent), { timeout: 90000 }).catch(() => {});
+  const apres = await p3.evaluate(() => ({ n: q1("SELECT count(*) n FROM messages").n, demo: q1("SELECT count(*) n FROM msg_fts WHERE msg_fts MATCH 'pain'").n, claude: q1("SELECT count(*) n FROM conversations WHERE ia='claude'").n, base }));
+  ok("complément de la Cortex restaurée : la démo (« pain perdu ») ET les conversations Claude ajoutées sont dans la même base", apres.demo > 0 && apres.claude > 0 && apres.base === "vierge", JSON.stringify(apres));
+  ok("complément : la Cortex importée d'origine est restée intacte", await p3.evaluate(async () => { const a = new Uint8Array(await idbGet("cortex")), b = new Uint8Array(await (await fetch("DEMO/cortex.sqlite.gz.enc")).arrayBuffer()); return a.length === b.length && a.every((x, i) => x === b[i]); }));
+  // recherches : pas de texte en clair dans le stockage par défaut
+  await p3.evaluate(() => { document.querySelector("#q").value = "pain perdu"; document.querySelector("#barre").requestSubmit(); }); await wait(800);
+  const st = await p3.evaluate(() => ({ hist: localStorage.getItem("eai4-hist"), j: localStorage.getItem("eai4-journal") || "", recents: document.querySelector("#recents").textContent }));
+  ok("recherches : rien en clair dans localStorage par défaut (ni historique, ni journal)", st.hist === null && !/pain perdu/.test(st.j), JSON.stringify(st).slice(0, 200));
+  ok("recherches : « Recherches récentes » marche quand même pendant la session (en mémoire)", /pain perdu/.test(st.recents));
+  await p3.evaluate(() => { document.querySelector('#onglets [data-v="reglages"]').click(); }); await wait(300);
+  await p3.evaluate(() => document.querySelector("#rHistorique").click()); await wait(200);
+  ok("recherches : historique persistant seulement si coché dans Réglages", await p3.evaluate(() => /pain perdu/.test(localStorage.getItem("eai4-hist") || "")));
+  await p3.evaluate(() => document.querySelector("#rEffacerHist").click()); await wait(200);
+  ok("recherches : « Effacer mes recherches récentes » vide l'historique", await p3.evaluate(() => JSON.parse(localStorage.getItem("eai4-hist") || "[]").length === 0 || localStorage.getItem("eai4-hist") === null));
+  // « Créer plutôt une nouvelle base » demande confirmation ; refuser ne change rien
+  await p3.evaluate(() => document.querySelector("#btnVierge").click()); await wait(400);
+  p3._refuser = true; await p3.evaluate(() => document.querySelector("#vNouvelle").click()); await wait(300); p3._refuser = false;
+  ok("« Créer plutôt une nouvelle base » : confirmation demandée ; refusée → on reste en mode « compléter »", dialogues.some((m) => /NOUVELLE base/.test(m)) && await p3.evaluate(() => !document.querySelector("#vModeAjouter").hidden));
+  // 2e ajout puis « Revenir à la base précédente » (la copie vierge-precedent est enfin relisible)
+  const avant2 = apres.n;
+  await p3.type("#vPA", "phrase-de-demo-elephantai-publique");
+  await (await p3.$("#vFichiers")).uploadFile(B.RACINE + "/tests/data/exports-exemples/mistral-export.json"); await wait(400);
+  await p3.evaluate(() => document.querySelector("#vCreer").click());
+  await p3.waitForFunction((n) => typeof db !== "undefined" && db && q1("SELECT count(*) n FROM messages").n > n, { timeout: 90000 }, avant2).catch(() => {});
+  await p3.evaluate(() => { document.querySelector('#onglets [data-v="reglages"]').click(); }); await wait(300);
+  await p3.evaluate(() => document.querySelector("#rRevenir").click()); await wait(1500);
+  await p3.type("#phrase", "phrase-de-demo-elephantai-publique"); await p3.evaluate(() => document.querySelector("#formPhrase").requestSubmit());
+  await p3.waitForFunction(() => typeof db !== "undefined" && db, { timeout: 90000 }).catch(() => {});
+  ok("« Revenir à la base précédente » remet la base d'avant le dernier ajout", await p3.evaluate((n) => q1("SELECT count(*) n FROM messages").n === n, avant2));
+  await ctx3.close();
+} catch (x) { ok("revue externe : sans exception", false, x.stack); }
 ok("aucune requête sortante (seulement 127.0.0.1, data:, blob:)", sortantes.length === 0, sortantes.join(" "));
 ok("aucune erreur JavaScript", erreurs.length === 0, erreurs.join(" | "));
 await br.close(); sv.s.close();

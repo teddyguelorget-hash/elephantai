@@ -102,6 +102,48 @@ ok("phrase : « aaaaaaaaaaaaaaaa » jugée faible malgré sa longueur", F.robust
 ok("phrase : 5 mots → au moins « moyenne »", F.robustesse("tartine girafe nuage piano orage").niveau >= 2);
 const alea = crypto.randomBytes(200003);
 ok("export Android : base64 par morceaux identique au base64 standard (200 003 octets)", F.base64De(new Uint8Array(alea)) === alea.toString("base64"));
+// ---------------------------------------------------------------- 9. revue externe (Claude) : chaque défaut reproduit, puis corrigé
+{
+  const nbm = (db) => db.exec("SELECT count(*) FROM messages")[0].values[0][0];
+  // 9a. messages légitimement répétés (collage sans date) : 8 collés dont 4 répétés → 8 en base (4.0.2 : 5 ou 4)
+  const col = ["Moi : continue", "ChatGPT : partie 1", "Moi : continue", "ChatGPT : partie 1", "Moi : merci", "ChatGPT : de rien", "Moi : merci", "ChatGPT : de rien"].join("\n");
+  let b = V.baseNeuve(SQL); V.ajouter(b, V.coller(col, "chatgpt", "t"), () => {});
+  ok("répétitions : collage de 8 messages dont 4 répétés → 8 messages en base (aucun perdu)", nbm(b) === 8, nbm(b));
+  V.ajouter(b, V.coller(col, "chatgpt", "t"), () => {});
+  ok("répétitions : ré-import du même collage → toujours 8 (idempotent)", nbm(b) === 8, nbm(b));
+  const col2 = col + "\nMoi : merci\nChatGPT : de rien";
+  const c2 = V.coller(col2, "chatgpt", "t"); c2[0].conv_id = V.coller(col, "chatgpt", "t")[0].conv_id; V.ajouter(b, c2, () => {});
+  ok("répétitions : même conversation complétée par un 3e « merci / de rien » → 10 (seules les nouvelles occurrences s'ajoutent)", nbm(b) === 10, nbm(b));
+  // 9b. arbre ChatGPT : seule la branche affichée (current_node) est importée
+  const mapping = { r: { id: "r", parent: null, children: ["u"], message: null },
+    u: { id: "u", parent: "r", children: ["a1", "a2"], message: { author: { role: "user" }, create_time: 1767000000, content: { parts: ["question"] } } },
+    a1: { id: "a1", parent: "u", children: [], message: { author: { role: "assistant" }, create_time: 1767000060, content: { parts: ["réponse abandonnée"] } } },
+    a2: { id: "a2", parent: "u", children: [], message: { author: { role: "assistant" }, create_time: 1767000120, content: { parts: ["réponse affichée"] } } } };
+  const arbre = V.analyser("conversations.json", JSON.stringify([{ id: "x", title: "t", mapping, current_node: "a2" }]));
+  ok("ChatGPT régénéré : seul le fil affiché (racine → current_node) est importé", JSON.stringify(arbre[0].msgs.map((m) => m.texte)) === JSON.stringify(["question", "réponse affichée"]), JSON.stringify(arbre[0].msgs.map((m) => m.texte)));
+  ok("ChatGPT régénéré : la branche abandonnée est comptée et signalée", arbre[0].branchesIgnorees === 1);
+  const l = await lire([fic("conversations.json", JSON.stringify([{ id: "x", title: "t", mapping, current_node: "a2" }]))]);
+  ok("ChatGPT régénéré : le journal d'import dit « 1 message(s) de branches abandonnées »", /1 message\(s\) de branches abandonnées/.test(l.l), l.l);
+  const sansCourant = V.analyser("conversations.json", JSON.stringify([{ id: "x", title: "t", mapping }]));
+  ok("ChatGPT sans current_node : ancien comportement gardé (3 messages, rien perdu)", sansCourant[0].msgs.length === 3);
+  // 9c. ordre quand un message n'a pas de date
+  const m2 = { r: { parent: null, children: ["1"], message: null }, 1: { parent: "r", children: ["2"], message: { author: { role: "user" }, create_time: null, content: { parts: ["premier"] } } },
+    2: { parent: "1", children: ["3"], message: { author: { role: "assistant" }, create_time: 1767000060, content: { parts: ["deuxième"] } } }, 3: { parent: "2", children: [], message: { author: { role: "user" }, create_time: 1767000120, content: { parts: ["troisième"] } } } };
+  ok("horodatage nul : l'ordre du fil est gardé (4.0.2 : le message sans date passait en dernier)", V.analyser("conversations.json", JSON.stringify([{ id: "y", title: "t", mapping: m2, current_node: "3" }]))[0].msgs.map((m) => m.texte).join() === "premier,deuxième,troisième");
+  // 9d. Takeout JSON : entités HTML décodées comme dans la voie HTML
+  const tk = V.analyser("MonActivite.json", JSON.stringify([{ header: "Gemini Apps", title: "Prompted AT&amp;T l&#39;abc", time: "2026-11-01T10:00:00Z", safeHtmlItem: [{ html: "<p>&lt;b&gt; R&amp;D</p>" }] }]));
+  ok("Takeout JSON : entités décodées (« AT&T l'abc », « <b> R&D »)", tk[0].msgs[0].texte === "AT&T l'abc" && tk[0].msgs[1].texte === "<b> R&D", JSON.stringify(tk[0].msgs.map((m) => m.texte)));
+  // 9e. zip ChatGPT « tel quel » : chat.html et fichiers annexes ignorés quand conversations.json est présent
+  const zipStocke = (fichiers) => { const parts = [], cent = []; let off = 0;
+    for (const [nom, txt] of fichiers) { const n = Buffer.from(nom), d = Buffer.from(txt), h = Buffer.alloc(30); h.writeUInt32LE(0x04034b50, 0); h.writeUInt32LE(d.length, 18); h.writeUInt32LE(d.length, 22); h.writeUInt16LE(n.length, 26);
+      const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt32LE(d.length, 20); c.writeUInt32LE(d.length, 24); c.writeUInt16LE(n.length, 28); c.writeUInt32LE(off, 42);
+      parts.push(h, n, d); cent.push(c, n); off += 30 + n.length + d.length; }
+    const cd = Buffer.concat(cent), e = Buffer.alloc(22); e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(fichiers.length, 8); e.writeUInt16LE(fichiers.length, 10); e.writeUInt32LE(cd.length, 12); e.writeUInt32LE(off, 16);
+    return new Uint8Array(Buffer.concat([...parts, cd, e])); };
+  const z = zipStocke([["conversations.json", JSON.stringify([{ id: "x", title: "t", mapping, current_node: "a2" }])], ["chat.html", "<html><body><p>Moi : question</p><p>ChatGPT : réponse affichée</p></body></html>"], ["user.json", JSON.stringify({ id: "u", email: "fictif@example.invalid" })]]);
+  const lz = await lire([fic("export-chatgpt.zip", z)]);
+  ok("zip ChatGPT : chat.html et user.json ignorés → 1 seule conversation (4.0.2 : conversation parasite en double)", lz.c.length === 1 && /2 fichier\(s\) annexe\(s\) ignoré\(s\)/.test(lz.l), lz.c.length + " " + lz.l);
+}
 } catch (x) { ok("exécution sans exception", false, x.stack); }
 const n = res.filter((x) => x.c).length; console.log(`\ntest-v403 : ${n}/${res.length} réussis, ${res.length - n} échoué(s)`);
 if (process.env.EAI_RAPPORT) fs.writeFileSync(process.env.EAI_RAPPORT, JSON.stringify({ fichier: "test-v403", passes: n, total: res.length }, null, 1));

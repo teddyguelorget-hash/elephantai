@@ -30,6 +30,9 @@ try {
   { const port = Number(new URL(U).port), autre = port === 65000 ? 65001 : 65000;
     ok("anti-CSRF (4.0.3) : page locale servie sur un AUTRE port refusée (403)", (await post("/api/journal", { conv_id: "x", ligne: {} }, { Origin: "http://127.0.0.1:" + autre })).status === 403);
     ok("anti-CSRF (4.0.3) : Origin de l'appli elle-même acceptée", (await post("/api/journal", { conv_id: "conf-test-origine", entete: { type: "entete" }, ligne: { type: "message", ordre: 0, raw_text: "o" } }, { Origin: "http://127.0.0.1:" + port })).ok);
+    { const r = await fetch(U + "/"), c = r.headers.get("content-security-policy") || "";
+      ok("CSP stricte par en-tête sur PC (4.0.3) : script-src 'self' 'wasm-unsafe-eval', sans unsafe-inline ni unsafe-eval", /script-src 'self' 'wasm-unsafe-eval'/.test(c) && !/unsafe-inline|'unsafe-eval'/.test(c), c);
+      const j = await fetch(U + "/app.js"); ok("CSP : en-tête réservé aux pages HTML (pas sur app.js)", !j.headers.get("content-security-policy")); }
     ok("routes v3 retirées (4.0.3) : /api/reglages et /api/demande-collecte → 404", (await post("/api/reglages", {})).status === 404 && (await post("/api/demande-collecte", {})).status === 404); }
   ok("corps trop gros refusé (413)", (await fetch(U + "/api/journal", { method: "POST", headers: { "Content-Length": String(9 * 1024 * 1024) }, body: "x" }).then((r) => r.status).catch(() => 413)) === 413);
 } catch (x) { ok("exécution sans exception", false, x.stack); }

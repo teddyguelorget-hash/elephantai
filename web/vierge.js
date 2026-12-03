@@ -81,13 +81,28 @@ CREATE TABLE titres (conv INTEGER, titre_norm TEXT);
   }
 
   // ---------------------------------------------------------------- analyseurs -> [{ia, conv_id, titre, url, msgs:[{role,auteur,ts,texte}]}]
+  // v4.0.3 : les exports ChatGPT/DeepSeek sont des ARBRES (mapping/parent/children) : une réponse régénérée ou une question
+  // modifiée crée une branche. Le fil vu à l'écran est le chemin racine → current_node ; les branches abandonnées ne sont plus
+  // importées (avant : tout l'arbre était aplati et trié par date). Sans current_node : ancien comportement (tous les nœuds).
+  function cheminCourant(c) {
+    const map = c.mapping || {}; let id = c.current_node; if (!id || !map[id]) return null;
+    const out = [], vu = new Set();
+    while (id && map[id] && !vu.has(id)) { vu.add(id); out.push(map[id]); id = map[id].parent; }
+    return out.reverse();
+  }
+  // tri par date seulement si TOUS les messages sont datés ; sinon l'ordre du fichier est gardé (avant : un message sans date
+  // passait en dernier, « null » étant trié après les chiffres)
+  function trierTs(msgs) { return msgs.every((m) => m.ts) ? msgs.sort((a, b) => String(a.ts).localeCompare(String(b.ts))) : msgs; }
   function chatgpt(d) {
     return d.filter((c) => c && c.mapping).map((c) => {
-      const msgs = Object.values(c.mapping).map((n) => n.message).filter((m) => m && m.author && ["user", "assistant"].includes(m.author.role))
-        .map((m) => ({ role: m.author.role, auteur: m.author.role === "user" ? "Moi" : "ChatGPT", ts: iso(m.create_time),
-          texte: ((m.content && m.content.parts) || []).filter((x) => typeof x === "string").join("\n") }))
-        .filter((m) => m.texte.trim()).sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
-      return { ia: "chatgpt", conv_id: c.id || c.conversation_id || c.title, titre: c.title, url: c.id ? "https://chatgpt.com/c/" + c.id : null, msgs };
+      const chemin = cheminCourant(c), noeuds = chemin || Object.values(c.mapping);
+      const versMsg = (m) => ({ role: m.author.role, auteur: m.author.role === "user" ? "Moi" : "ChatGPT", ts: iso(m.create_time),
+        texte: ((m.content && m.content.parts) || []).filter((x) => typeof x === "string").join("\n") });
+      const garder = (m) => m && m.author && ["user", "assistant"].includes(m.author.role);
+      let msgs = noeuds.map((n) => n && n.message).filter(garder).map(versMsg).filter((m) => m.texte.trim());
+      msgs = chemin ? msgs : trierTs(msgs);
+      const total = Object.values(c.mapping).map((n) => n && n.message).filter(garder).map(versMsg).filter((m) => m.texte.trim()).length;
+      return { ia: "chatgpt", conv_id: c.id || c.conversation_id || c.title, titre: c.title, url: c.id ? "https://chatgpt.com/c/" + c.id : null, msgs, branchesIgnorees: total - msgs.length };
     });
   }
   function claude(d) {
@@ -109,11 +124,11 @@ CREATE TABLE titres (conv INTEGER, titre_norm TEXT);
     for (const it of d) {
       if (!it || !/gemini|bard/i.test((it.header || "") + (it.products || []).join(" "))) continue;
       const ts = iso(it.time), j = (ts || "").slice(0, 10);
-      const rep = (it.safeHtmlItem || []).map((h) => String(h.html || "").replace(/<[^>]+>/g, " ")).join("\n").trim();
-      (parJour[j] = parJour[j] || []).push({ role: "user", auteur: "Moi", ts, texte: String(it.title || "").replace(/^(Prompted|A demandé|Requête)\s*/i, "") });
+      const rep = (it.safeHtmlItem || []).map((h) => texteHtml(h.html)).join("\n").trim(); // v4.0.3 : entités décodées (&amp; &lt; &#39;…) comme la voie HTML
+      (parJour[j] = parJour[j] || []).push({ role: "user", auteur: "Moi", ts, texte: decoder(String(it.title || "")).replace(/^(Prompted|A demandé|Requête)\s*/i, "") });
       if (rep) parJour[j].push({ role: "assistant", auteur: "Gemini", ts, texte: rep });
     }
-    return Object.entries(parJour).map(([j, msgs]) => ({ ia: "gemini", conv_id: "takeout-" + j, titre: "Gemini — " + j, msgs: msgs.sort((a, b) => String(a.ts).localeCompare(String(b.ts))) }));
+    return Object.entries(parJour).map(([j, msgs]) => ({ ia: "gemini", conv_id: "takeout-" + j, titre: "Gemini — " + j, msgs: trierTs(msgs) }));
   }
   function consigne(d, nom) {
     const msgs = [];
@@ -203,13 +218,13 @@ CREATE TABLE titres (conv INTEGER, titre_norm TEXT);
       if (question) parJour[j].push({ role: "user", auteur: "Moi", ts, texte: question });
       if (apres.trim()) parJour[j].push({ role: "assistant", auteur: "Gemini", ts, texte: apres.trim() });
     }
-    return Object.entries(parJour).map(([j, msgs]) => ({ ia: "gemini", conv_id: "takeout-" + j, titre: "Gemini — " + j, msgs: msgs.sort((a, b) => String(a.ts).localeCompare(String(b.ts))) }));
+    return Object.entries(parJour).map(([j, msgs]) => ({ ia: "gemini", conv_id: "takeout-" + j, titre: "Gemini — " + j, msgs: trierTs(msgs) }));
   }
   // DeepSeek : export « mapping » (nœuds avec fragments REQUEST / RESPONSE)
   function deepseekMapping(d) {
     return d.filter((c) => c && c.mapping).map((c) => {
-      const msgs = [];
-      for (const n of Object.values(c.mapping)) {
+      const msgs = [], chemin = cheminCourant(c);
+      for (const n of chemin || Object.values(c.mapping)) {
         const m = n && n.message; if (!m || !Array.isArray(m.fragments)) continue;
         for (const f of m.fragments) {
           if (!f || !f.content || /THINK/i.test(f.type || "")) continue;
@@ -217,7 +232,7 @@ CREATE TABLE titres (conv INTEGER, titre_norm TEXT);
           msgs.push({ role: user ? "user" : "assistant", auteur: user ? "Moi" : "DeepSeek", ts: iso(m.inserted_at), texte: String(f.content) });
         }
       }
-      msgs.sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
+      if (!chemin) trierTs(msgs);
       return { ia: "deepseek", conv_id: c.id || c.title, titre: c.title, url: c.id ? "https://chat.deepseek.com/a/chat/s/" + c.id : null, msgs };
     });
   }
@@ -312,7 +327,7 @@ CREATE TABLE titres (conv INTEGER, titre_norm TEXT);
         arr.push({ role, auteur: role === "user" ? "Moi" : nomIa, ts, texte });
       }
     }
-    return Object.entries(groupes).map(([g, msgs]) => ({ ia, conv_id: "csv-" + g, titre: nomIa + " — " + g, msgs: msgs.sort((a, b) => String(a.ts).localeCompare(String(b.ts))) }));
+    return Object.entries(groupes).map(([g, msgs]) => ({ ia, conv_id: "csv-" + g, titre: nomIa + " — " + g, msgs: trierTs(msgs) }));
   }
   // COPIER-COLLER : une conversation collée telle quelle (repère « Vous : », « ChatGPT a dit : », « Claude : »…)
   const RX_MOI = /^\s*(vous avez dit|vous|moi|toi|you said|you|user|utilisateur|human|me|question|q)\s*[:：]\s*/i;
@@ -388,10 +403,17 @@ CREATE TABLE titres (conv INTEGER, titre_norm TEXT);
       let entrees;
       try { entrees = /\.zip$/i.test(f.name) || (u[0] === 0x50 && u[1] === 0x4b && u[2] === 3 && u[3] === 4) ? await dezipper(buf, (t) => log(`${f.name} › ${t}`)) : [{ nom: f.webkitRelativePath || f.name, texte: new TextDecoder().decode(buf) }]; }
       catch (e) { log(`${f.name} : illisible (${e.message || e})`); continue; }
-      let n = 0, devines = 0;
-      for (const e of entrees) { let r = []; try { r = analyser(e.nom, e.texte); } catch (x) { r = []; } n += r.length; for (const c of r) for (const m of c.msgs || []) if (m.roleDevine) devines++; convs.push(...r); }
+      let n = 0, devines = 0, branches = 0;
+      // v4.0.3 : dans une archive d'export qui contient conversations.json, les fichiers annexes ne sont PAS des conversations :
+      // chat.html (rendu des mêmes conversations → doublons parasites), user(s).json, projects.json, message_feedback.json…
+      if (entrees.length > 1 && entrees.some((e) => /(^|\/)conversations\.json$/i.test(e.nom))) {
+        const annexes = entrees.filter((e) => /(^|\/)(chat\.html|users?\.json|projects\.json|memories\.json|message_feedback\.json|model_comparisons\.json|shared_conversations\.json|group_chats\.json)$/i.test(e.nom));
+        if (annexes.length) { log(`${f.name} › ${annexes.length} fichier(s) annexe(s) ignoré(s) (${annexes.map((e) => e.nom.split("/").pop()).join(", ")}) : seules les conversations de conversations.json sont lues`); entrees = entrees.filter((e) => !annexes.includes(e)); }
+      }
+      for (const e of entrees) { let r = []; try { r = analyser(e.nom, e.texte); } catch (x) { r = []; } n += r.length; for (const c of r) { branches += c.branchesIgnorees || 0; for (const m of c.msgs || []) if (m.roleDevine) devines++; } convs.push(...r); }
       log(`${f.name} : ${n} conversation(s) reconnue(s)` + (n ? "" : " — " + (entrees.length === 1 ? raisonEchec(entrees[0].nom, entrees[0].nom === f.name || entrees[0].nom === f.webkitRelativePath ? u : new TextEncoder().encode(entrees[0].texte)) : "aucun fichier de conversations reconnu dans l'archive : voir le guide d'import"))
-        + (devines ? ` · ${devines} message(s) sans rôle clair, classé(s) « IA »` : ""));
+        + (devines ? ` · ${devines} message(s) sans rôle clair, classé(s) « IA »` : "")
+        + (branches ? ` · ${branches} message(s) de branches abandonnées (réponses régénérées, questions modifiées) non importé(s) : seul le fil affiché est gardé` : ""));
     }
     return convs;
   }
@@ -417,9 +439,12 @@ CREATE TABLE titres (conv INTEGER, titre_norm TEXT);
         const msgs = (c.msgs || []).filter((m) => String(m.texte || "").trim());
         if (!msgs.length) continue;
         selC.bind([c.ia, String(c.conv_id)]); const existe = selC.step() ? selC.get()[0] : null; selC.reset();
-        let conv = existe, deja = new Set(), ordre0 = 0;
-        if (existe) { selH.bind([existe]); while (selH.step()) { const [r, t, x] = selH.get(); deja.add(cleMsg(r, t, x)); ordre0++; } selH.reset(); }
-        const nouveaux = msgs.filter((m) => { const k = cleMsg(m.role, m.ts, m.texte); if (deja.has(k)) return false; deja.add(k); m._h = sha256(m.role + "|" + (m.ts || "") + "|" + m.texte); return true; });
+        // v4.0.3 : dédoublonnage par COMPTE (multi-ensemble) et non par ensemble : un message légitimement répété dans une
+        // conversation (« continue », « merci », sans date dans un collage) est gardé autant de fois qu'il apparaît ; seules les
+        // occurrences déjà présentes en base sont ignorées (ré-import idempotent, exports qui se chevauchent fusionnés).
+        let conv = existe, deja = new Map(), ordre0 = 0;
+        if (existe) { selH.bind([existe]); while (selH.step()) { const [r, t, x] = selH.get(); const k = cleMsg(r, t, x); deja.set(k, (deja.get(k) || 0) + 1); ordre0++; } selH.reset(); }
+        const nouveaux = msgs.filter((m) => { const k = cleMsg(m.role, m.ts, m.texte), reste = deja.get(k) || 0; if (reste > 0) { deja.set(k, reste - 1); return false; } m._h = sha256(m.role + "|" + (m.ts || "") + "|" + m.texte); return true; });
         if (!nouveaux.length) { nIgnores++; continue; }
         if (!existe) {
           cid++; conv = cid; nC++;

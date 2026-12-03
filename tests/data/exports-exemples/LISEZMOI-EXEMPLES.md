@@ -1,6 +1,6 @@
 # Exports d'exemple (TOUS FICTIFS)
 
-Fichiers synthétiques, écrits à la main pour les tests de l'importateur (`tests/v4/test-import.mjs`). Aucune vraie conversation.
+Fichiers synthétiques, écrits à la main pour les tests de l'importateur (`tests/v4/test-import-aide.mjs`). Aucune vraie conversation.
 Les structures imitent les exports officiels tels que décrits publiquement ; **date de dernière vérification des procédures/formats : 3 décembre 2026**.
 
 | Fichier | Imite | Format documenté par l'éditeur ? |

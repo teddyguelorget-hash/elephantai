@@ -8,7 +8,7 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const VERSION_APPLI = EAI_CONFIG.version; // la version vit dans le fichier VERSION → web/config.js (outils/appliquer_version.py)
 let SQL = null, db = null, PC = null, IAS = [], base = "importee"; // "importee" | "vierge"
 let aCherche = false; // v2.1 : le grand logo d'accueil se replie dès qu'une recherche a été lancée
-const REG_DEF = { connexion: "sans", lien_manifeste: "", cortex: true, google: false }; // v4 : aucune connexion par défaut
+const REG_DEF = { connexion: "sans", lien_manifeste: "", cortex: true, google: false, historique: false }; // v4 : aucune connexion par défaut
 
 // ------------------------------------------------------------------ logo animé (v2.1)
 const LOGO = { video: $("#logoVideo"), img: $("#logoImg"), reduit: !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches), ko: false };
@@ -23,6 +23,15 @@ if (LOGO.video) {
 }
 
 // ------------------------------------------------------------------ utilitaires
+// v4.0.3 : historique des recherches. Par défaut il reste en MÉMOIRE (perdu à la fermeture) : le stockage du navigateur n'est pas
+// chiffré, et tes recherches en disent long. Réglages › « Garder mes recherches récentes sur cet appareil » le rend persistant.
+let histMemoire = [];
+function lireHist() { if (!reglages().historique) return histMemoire; try { return JSON.parse(localStorage.getItem("eai4-hist") || "[]"); } catch (e) { return []; } }
+function ecrireHist(h) { histMemoire = h; if (reglages().historique) localStorage.setItem("eai4-hist", JSON.stringify(h)); else localStorage.removeItem("eai4-hist"); }
+function nettoyerTracesClaires() {
+  if (!reglages().historique) localStorage.removeItem("eai4-hist");
+  try { const j = JSON.parse(localStorage.getItem("eai4-journal") || "[]"); if (j.some((e) => e && "q" in e)) localStorage.setItem("eai4-journal", JSON.stringify(j.map(({ q, ...r }) => r))); } catch (e) {}
+}
 function reglages() { try { return { ...REG_DEF, ...JSON.parse(localStorage.getItem("eai4-reglages") || "{}") }; } catch (e) { return { ...REG_DEF }; } }
 function sauverReglages(r) { localStorage.setItem("eai4-reglages", JSON.stringify(r)); }
 function toast(t, ms = 2200) { const e = $("#toast"); e.textContent = t; e.hidden = false; clearTimeout(e._t); e._t = setTimeout(() => (e.hidden = true), ms); }
@@ -44,7 +53,11 @@ async function copier(t) {
   catch (e) { const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
   toast("Copié dans le presse-papiers");
 }
-function ouvrirExterne(url) { window.open(url, "_blank", "noopener"); }
+// v4.0.3 : seuls les liens http(s) sont ouverts (une url venue d'un fichier importé peut valoir « javascript: » ou « data: »)
+function lienSur(url) { try { const u = new URL(String(url || ""), location.href); return /^https?:$/.test(u.protocol) ? u.href : null; } catch (e) { return null; } }
+function ouvrirExterne(url) { const u = lienSur(url); if (!u) return toast("Lien ignoré : seuls les liens http(s) s'ouvrent."); window.open(u, "_blank", "noopener"); }
+// v4.0.3 : le journal (en clair dans le stockage du navigateur) ne garde plus le TEXTE des recherches, seulement leur nombre de
+// résultats ; les anciennes entrées qui en contenaient sont nettoyées au démarrage.
 function journal(quoi, d = {}) {
   const j = JSON.parse(localStorage.getItem("eai4-journal") || "[]");
   j.push({ quand: new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris" }), quoi, ...d });
@@ -285,20 +298,24 @@ function extrait(texte, q, n = 420) {
   const brut = String(texte || ""), plat = normQ(brut), ts = termes(q).filter((x) => x.length > 1);
   let pos = -1; for (const t of ts) { const p = plat.indexOf(t); if (p >= 0 && (pos < 0 || p < pos)) pos = p; }
   const deb = Math.max(0, pos - 120), bout = brut.slice(deb, deb + n);
-  let h = esc((deb > 0 ? "…" : "") + bout + (brut.length > deb + n ? "…" : ""));
+  // v4.0.3 : le surlignage est calculé sur le texte BRUT, puis chaque morceau est échappé (avant : <mark> était posé après
+  // l'échappement et pouvait couper une entité — « AT&<mark>amp</mark>;T » en cherchant « amp »).
+  const x = ((deb > 0 ? "…" : "") + bout + (brut.length > deb + n ? "…" : "")).normalize("NFD"), zones = [];
   for (const t of ts) {
-    if (t.length < 2) continue;
-    const rx = new RegExp("(" + t.split("").map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[\\u0300-\\u036f]*").join("") + ")", "gi");
-    h = h.normalize("NFD").replace(rx, "<mark>$1</mark>").normalize("NFC");
+    const rx = new RegExp(t.split("").map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[\\u0300-\\u036f]*").join(""), "gi");
+    let m; while ((m = rx.exec(x))) { if (!m[0].length) { rx.lastIndex++; continue; } zones.push([m.index, m.index + m[0].length]); }
   }
-  return h;
+  zones.sort((a, b) => a[0] - b[0]);
+  let h = "", i = 0;
+  for (const [a, b] of zones) { if (b <= i) continue; const d0 = Math.max(a, i); h += esc(x.slice(i, d0)) + "<mark>" + esc(x.slice(d0, b)) + "</mark>"; i = b; }
+  return (h + esc(x.slice(i))).normalize("NFC");
 }
 function chercher(q) {
   q = q.trim(); if (!q) return;
   aCherche = true;
   const r = reglages(); r.cortex = $("#cCortex").checked; r.google = $("#cGoogle").checked; sauverReglages(r);
-  const hist = JSON.parse(localStorage.getItem("eai4-hist") || "[]").filter((x) => x !== q); hist.unshift(q);
-  localStorage.setItem("eai4-hist", JSON.stringify(hist.slice(0, 30))); chips();
+  const hist = lireHist().filter((x) => x !== q); hist.unshift(q);
+  ecrireHist(hist.slice(0, 30)); chips();
   if (r.google) ouvrirExterne("https://www.google.com/search?q=" + encodeURIComponent(q));
   if (!r.cortex) { $("#res").innerHTML = '<p class="meta">Case Cortex décochée : recherche envoyée à Google seulement.</p>'; montrer("recherche"); return; }
   if (!db) { montrer("ouvrir"); return; }
@@ -314,9 +331,12 @@ function chercher(q) {
     rows = qa(`SELECT m.id, m.conv, m.ordre, m.role, m.auteur, m.ts_paris, substr(m.raw_text,1,60000) raw_text, m.sha256, m.statut, c.ia, c.titre, c.url
       FROM msg_fts JOIN messages m ON m.id = msg_fts.rowid JOIN conversations c ON c.id = m.conv WHERE ${w.join(" AND ")} ORDER BY ${ordre} LIMIT 400`, p);
   } catch (e) { $("#res").innerHTML = `<p class="erreur">Recherche impossible : ${esc(e.message)}</p>`; montrer("recherche"); return; }
-  const vus = new Set(), uniq = rows.filter((x) => (vus.has(x.sha256) ? false : vus.add(x.sha256))).slice(0, 200);
+  // v4.0.3 : on ne fusionne que des messages DATÉS identiques (même rôle, même date, même texte : le même message importé deux fois).
+  // Un « merci » sans date dans deux conversations différentes n'est plus caché.
+  const cleRes = (x) => (x.ts_paris && x.sha256 ? x.role + "|" + x.ts_paris + "|" + x.sha256 : "id:" + x.id);
+  const vus = new Set(), uniq = rows.filter((x) => { const k = cleRes(x); return vus.has(k) ? false : vus.add(k); }).slice(0, 200);
   const ms = Math.round(performance.now() - t0);
-  journal("recherche", { q, n: uniq.length });
+  journal("recherche", { n: uniq.length });
   const parIa = {}; uniq.forEach((x) => (parIa[x.ia] = (parIa[x.ia] || 0) + 1));
   $("#res").innerHTML = `<p class="meta">${uniq.length}${rows.length >= 400 ? "+" : ""} résultat(s) en ${ms} ms (doublons fusionnés) · ` +
     Object.entries(parIa).map(([k, v]) => `${esc(iaLabel(k))} ${v}`).join(" · ") + "</p>" +
@@ -344,7 +364,7 @@ function suggestions(v) {
   }
   for (const r of qa("SELECT c.id, c.titre, c.ia FROM titres t JOIN conversations c ON c.id = t.conv WHERE t.titre_norm LIKE ? ORDER BY c.date_fin DESC LIMIT 5", ["%" + normQ(v.trim()) + "%"]))
     items.push({ txt: r.titre, info: "conversation · " + iaLabel(r.ia), conv: r.id });
-  for (const h of JSON.parse(localStorage.getItem("eai4-hist") || "[]")) if (normQ(h).startsWith(normQ(v)) && h !== v) items.push({ txt: h, info: "déjà cherché" });
+  for (const h of lireHist()) if (normQ(h).startsWith(normQ(v)) && h !== v) items.push({ txt: h, info: "déjà cherché" });
   if (!items.length) { box.hidden = true; return; }
   box.innerHTML = items.slice(0, 12).map((s, i) => `<div data-i="${i}" ${s.conv ? `data-conv="${s.conv}"` : ""} data-txt="${esc(s.txt)}">${esc(s.txt)} <small>${esc(s.info)}</small></div>`).join("");
   box.hidden = false; selSugg = -1;
@@ -352,7 +372,7 @@ function suggestions(v) {
 function chips() {
   // v2.1 : deux rangées séparées. « Recherches récentes » = l'historique réel (localStorage « eai4-hist », 8 dernières) ;
   // « Conversations récentes » = titres des dernières conversations de Cortex (ancien comportement des pastilles 💡).
-  let h = []; try { h = JSON.parse(localStorage.getItem("eai4-hist") || "[]"); } catch (e) { h = []; }
+  let h = lireHist();
   h = h.filter((x) => typeof x === "string" && x.trim()).slice(0, 8);
   $("#recents").innerHTML = h.length ? h.map((x) => `<button type="button" class="chip" data-chip="${esc(x)}" title="Relancer cette recherche"><span class="horo">◷</span>${esc(x)}</button>`).join("")
     : '<span class="meta vide">Tes recherches apparaîtront ici.</span>';
@@ -447,7 +467,7 @@ async function vueReglages() {
   const r = reglages();
   $$("input[name=rCnx]").forEach((x) => (x.checked = x.value === r.connexion));
   $("#rLien").value = r.lien_manifeste || "";
-  $("#rConference").checked = conferenceActive();
+  $("#rConference").checked = conferenceActive(); $("#rHistorique").checked = !!r.historique;
   $("#rLienBloc").hidden = !!PC; $("#rQuitter").hidden = !PC;
   $("#rDrive").textContent = PC ? (PC.drive ? `Dossier de mise à jour indiqué : ${PC.drive}` : "Aucun dossier de mise à jour indiqué (import manuel).") : "";
   const man = PC ? PC.cortex_local : await idbGet("manifeste");
@@ -476,7 +496,7 @@ function base64De(u) { const parts = []; for (let i = 0; i < u.length; i += 0xC0
 async function exporterBase() {
   const m = (x) => ($("#rExpMsg").textContent = x);
   if (enDemo) return m("La base de démonstration est fictive : il n'y a rien à exporter. Referme-la (🔒) puis crée ta base.");
-  let buf = base === "vierge" ? await idbGet("vierge") : PC ? await fetch("/api/cortex", { cache: "no-store" }).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null) : await idbGet("cortex");
+  let buf = base === "vierge" ? await idbGet("vierge") : await cortexImportee();
   if (!buf) return m("Aucune base à exporter sur cet appareil.");
   const nom = "cortex-" + jourParis() + ".sqlite.gz.enc";
   const S = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.SelecteurDocument;
@@ -561,10 +581,13 @@ document.addEventListener("click", async (e) => {
     case "btnAide": case "btnAide2": return onglet("aide");
     case "btnGuide": case "vGuide": case "aideGuide": return onglet("guide");
     case "gAllerImport": return ouvrirImport();
-    case "vNouvelle": vModeAjout = false; return majVueImport();
+    case "vNouvelle": // v4.0.3 : confirmation ; l'ancienne base est gardée (Réglages › « Revenir à la base précédente »)
+      if (!confirm("Créer une NOUVELLE base qui remplacera ta base actuelle sur cet appareil ?\n\nL'ancienne est gardée une fois (Réglages › « Revenir à la base précédente »). Pense à l'exporter avant.")) return;
+      vModeAjout = false; vSourceAjout = null; return majVueImport(true);
     case "vAjouterCollage": return ajouterCollage();
     case "vChoisirNatif": return choisirExportsNatif();
     case "rExporter": return exporterBase();
+    case "rEffacerHist": histMemoire = []; localStorage.removeItem("eai4-hist"); chips(); return toast("Recherches récentes effacées.");
     case "btnDemo": return ouvrirDemo();
     case "btnVerrou": if (db) db.close(); db = null; enDemo = false; aCherche = false; $("#btnVerrou").hidden = true; $("#res").innerHTML = ""; return demarrer();
     case "btnVierge": return ouvrirImport();
@@ -574,6 +597,12 @@ document.addEventListener("click", async (e) => {
       if (base === "vierge" && !(await idbGet("vierge"))) return montrer("vierge"); return demarrer();
     case "rRevenir": {
       if (PC) { const j = await (await fetch("/api/revenir", { method: "POST" })).json(); toast(j.ok ? "Cortex précédente remise" : (j.erreur || "rien à remettre")); return demarrer(); }
+      if (base === "vierge") { // v4.0.3 : la copie « vierge-precedent » (écrite à chaque ajout ou remplacement) est enfin relisible
+        const vp = await idbGet("vierge-precedent"); if (!vp) return toast("Pas de base précédente sur cet appareil");
+        if (!confirm("Remettre la base précédente (avant le dernier ajout ou remplacement) ? L'actuelle devient à son tour « précédente ».")) return;
+        const cur = await idbGet("vierge"); await idbPut("vierge", vp); await idbPut("vierge-precedent", cur);
+        if (db) db.close(); db = null; toast("Base précédente remise"); return demarrer();
+      }
       const p = await idbGet("cortex-precedent"); if (!p) return toast("Pas de Cortex précédente sur cet appareil");
       const cur = await idbGet("cortex"), curm = await idbGet("manifeste");
       await idbPut("cortex", p); await idbPut("manifeste", await idbGet("manifeste-precedent")); await idbPut("cortex-precedent", cur); await idbPut("manifeste-precedent", curm);
@@ -590,6 +619,7 @@ $("#q").addEventListener("keydown", (e) => {
   else if (e.key === "Escape") $("#sugg").hidden = true;
 });
 document.addEventListener("click", (e) => { if (!e.target.closest(".champ")) $("#sugg").hidden = true; }, true);
+$("#rHistorique").addEventListener("change", (e) => { const r = reglages(); r.historique = e.target.checked; sauverReglages(r); ecrireHist(histMemoire.length ? histMemoire : lireHist()); });
 ["cCortex", "cGoogle"].forEach((id) => $("#" + id).addEventListener("change", () => { const r = reglages(); r.cortex = $("#cCortex").checked; r.google = $("#cGoogle").checked; sauverReglages(r); }));
 $$(".fSt, input[name=fQui], input[name=fTri]").forEach((x) => x.addEventListener("change", resumeFiltres));
 ["fDu", "fAu"].forEach((id) => $("#" + id).addEventListener("change", () => { $$("[data-per]").forEach((x) => x.classList.remove("on")); resumeFiltres(); }));
@@ -613,15 +643,31 @@ function majPrets() {
   const p = []; if (vFichiers.length) p.push(vFichiers.length + " fichier(s) : " + vFichiers.map((f) => f.name).join(", ")); if (vCollages.length) p.push(vCollages.length + " collage(s)");
   $("#vPrets").textContent = p.length ? "Prêt : " + p.join(" · ") : "Rien de prêt pour l'instant.";
 }
-async function majVueImport() {
-  const existe = !!(await idbGet("vierge"));
-  if (!existe) vModeAjout = false;
+// v4.0.3 : « Créer ou compléter ma base » complète la base ACTIVE, y compris une sauvegarde Cortex restaurée (avant : seule la base
+// fabriquée depuis des exports était complétée ; après une restauration, l'appli proposait de créer une base neuve, avec une autre
+// phrase). La base complétée devient « ma base » ; la Cortex importée d'origine reste intacte.
+let vSourceAjout = null; // "vierge" | "cortex" | null
+async function cortexImportee() {
+  if (PC) return await fetch("/api/cortex", { cache: "no-store" }).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+  return await idbGet("cortex");
+}
+async function sourceAjout() {
+  const v = !!(await idbGet("vierge"));
+  if (base === "vierge" && v) return "vierge";
+  if (await cortexImportee()) return "cortex";
+  return v ? "vierge" : null;
+}
+async function majVueImport(forcerCreation = false) {
+  if (!forcerCreation && vModeAjout && !vSourceAjout) vSourceAjout = await sourceAjout();
+  if (!vSourceAjout) vModeAjout = false;
+  $("#vSource").textContent = vSourceAjout === "cortex" ? "Les conversations seront ajoutées à ta sauvegarde Cortex restaurée (tape SA phrase). Le résultat devient ta base sur cet appareil ; le fichier Cortex d'origine n'est pas modifié."
+    : vSourceAjout === "vierge" ? "Les conversations seront ajoutées à ta base." : "";
   $("#vModeCreer").hidden = vModeAjout; $("#vModeAjouter").hidden = !vModeAjout;
   $("#vCreer").textContent = vModeAjout ? "Ajouter à ma base" : "Créer ma base";
   $("#vChoisirNatif").hidden = !(window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.SelecteurDocument);
   majPrets();
 }
-async function ouvrirImport() { vModeAjout = !!(await idbGet("vierge")); await majVueImport(); montrer("vierge"); }
+async function ouvrirImport() { vSourceAjout = await sourceAjout(); vModeAjout = !!vSourceAjout; await majVueImport(); montrer("vierge"); }
 vZone.addEventListener("dragover", (e) => { e.preventDefault(); vZone.classList.add("survol"); });
 vZone.addEventListener("dragleave", () => vZone.classList.remove("survol"));
 vZone.addEventListener("drop", (e) => { e.preventDefault(); vZone.classList.remove("survol"); vFichiers = vFichiers.concat(Array.from(e.dataTransfer.files)); majPrets(); });
@@ -673,14 +719,16 @@ async function creerVierge() {
     if (!convs.length) throw new Error("aucune conversation reconnue (ouvre le guide d'import, ou colle la conversation à la main)");
     let d;
     if (vModeAjout) {
-      const ancien = await idbGet("vierge");
+      const ancien = vSourceAjout === "cortex" ? await cortexImportee() : await idbGet("vierge");
+      if (!ancien) throw new Error("base introuvable sur cet appareil : rien n'a été modifié");
       let clair; try { clair = await dechiffrer(ancien, phrase); } catch (e) { throw new Error("phrase incorrecte : ta base n'a pas été modifiée"); }
       d = new SQL.Database(new Uint8Array(clair));
+      if (vSourceAjout === "cortex") { try { await Delta.appliquerEnAttente(d, phrase); } catch (e) {} J("Base de départ : ta sauvegarde Cortex restaurée."); }
     } else d = ElephantVierge.baseNeuve(SQL);
     const r = ElephantVierge.ajouter(d, convs, J);
     J("Chiffrement…");
     const blob = await chiffrer(d.export(), phrase); d.close();
-    if (vModeAjout) await idbPut("vierge-precedent", await idbGet("vierge"));
+    const avant = await idbGet("vierge"); if (avant) await idbPut("vierge-precedent", avant); // v4.0.3 : aussi avant un REMPLACEMENT
     await idbPut("vierge", blob); base = "vierge"; localStorage.setItem("eai4-base", base);
     journal("import_exports", { fichiers: vFichiers.length, collages: vCollages.length, conversations: r.conversations, messages: r.messages, ajout: vModeAjout });
     J((vModeAjout ? "Base complétée" : "Base créée") + ", chiffrée et enregistrée sur cet appareil. Ouverture…");
@@ -693,4 +741,5 @@ async function creerVierge() {
 }
 
 $("#vP1").addEventListener("input", majRobustesse);
+nettoyerTracesClaires();
 demarrer().catch((e) => { $("#etat").textContent = "Erreur au démarrage : " + e.message; montrer("ouvrir"); });

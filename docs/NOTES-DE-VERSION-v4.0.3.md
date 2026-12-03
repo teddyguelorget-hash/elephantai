@@ -8,6 +8,9 @@ Version de **finition** qui répond aux relectures externes du code : pas de nou
 - À la création de ta base : avertissement clair (**phrase perdue = base illisible**), indicateur de robustesse de la phrase, conseil d'exporter tout de suite une sauvegarde chiffrée.
 - Import plus fiable : plus de message perdu quand une même conversation apparaît deux fois dans un lot ; un fichier qui ne donne rien explique **pourquoi** (Cortex au mauvais endroit, PDF, image, fichier tronqué…).
 - Enregistrement plus léger en mémoire sur Android.
+- **Plus aucune perte à l'import** : messages répétés gardés, seul le fil ChatGPT affiché importé (plus les réponses régénérées abandonnées), pas de conversation parasite depuis `chat.html`.
+- **Une sauvegarde restaurée se complète** avec tes nouveaux exports (même phrase), au lieu de créer une base séparée.
+- **Tes recherches ne sont plus gardées en clair** sur l'appareil (sauf si tu le choisis dans Réglages).
 
 ## Pour les développeurs et relecteurs
 - Formats spécifiés avec vecteurs de test : `docs/FORMAT-CORTEX.md`. Modèle de menace : `docs/MODELE-DE-MENACE.md`. Pont MCP : `docs/API-MCP.md`.

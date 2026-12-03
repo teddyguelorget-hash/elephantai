@@ -173,9 +173,17 @@ class Gestion(SimpleHTTPRequestHandler):
             return False
         return True
 
+    # v4.0.3 : sur PC, aucun script injecté par une coque (pas de Capacitor) : la page reçoit en plus une CSP STRICTE par en-tête
+    # (sans 'unsafe-inline' ni 'unsafe-eval'). Le navigateur applique les deux politiques (balise + en-tête) : la plus stricte gagne.
+    CSP_PC = "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+
     def end_headers(self):
         if self.path.endswith(".wasm"):
             self.send_header("Cache-Control", "no-cache")
+        chemin = self.path.split("?")[0]
+        if chemin == "/" or chemin.endswith((".html", ".htm")):
+            self.send_header("Content-Security-Policy", self.CSP_PC)
+            self.send_header("X-Content-Type-Options", "nosniff")
         super().end_headers()
 
     def guess_type(self, path):
