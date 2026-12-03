@@ -42,11 +42,24 @@ CREATE TABLE titres (conv INTEGER, titre_norm TEXT);
   };
 
   // ---------------------------------------------------------------- zip minimal (stockage et deflate)
-  async function dezipper(buf) {
-    const u = new Uint8Array(buf), dv = new DataView(buf), out = [];
+  // v4.0.3 : bornes contre les archives démesurées (« bombes de décompression ») : nombre d'entrées, taille décompressée
+  // par entrée et au total. Au-delà, l'entrée est ignorée ou la lecture s'arrête, avec un message clair.
+  const LIMITES = { entrees: 20000, parEntree: 256 * 1048576, total: 1024 * 1048576 };
+  async function inflerBorne(data, max) {
+    const lecteur = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader(), morceaux = []; let n = 0;
+    for (;;) {
+      const { done, value } = await lecteur.read(); if (done) break;
+      n += value.length; if (n > max) { try { await lecteur.cancel(); } catch (e) {} throw new Error("entrée trop grosse une fois décompressée"); }
+      morceaux.push(value);
+    }
+    const out = new Uint8Array(n); let p = 0; for (const m of morceaux) { out.set(m, p); p += m.length; } return out;
+  }
+  async function dezipper(buf, log = () => {}) {
+    const u = new Uint8Array(buf), dv = new DataView(buf), out = []; let total = 0;
     let e = u.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
     if (e < 0) throw new Error("zip illisible");
     let p = dv.getUint32(e + 16, true); const n = dv.getUint16(e + 10, true);
+    if (n > LIMITES.entrees) throw new Error(`zip de ${n} entrées : au-delà de ${LIMITES.entrees}, découpe l'archive`);
     for (let i = 0; i < n; i++) {
       const meth = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true),
         xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
@@ -54,9 +67,14 @@ CREATE TABLE titres (conv INTEGER, titre_norm TEXT);
       if (nom.endsWith("/") || !/\.(json|jsonl|txt|md|html?|csv)$/i.test(nom)) continue;
       const lo = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true), data = u.subarray(lo, lo + csize);
       let brut;
-      if (meth === 0) brut = data;
-      else if (meth === 8) brut = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
-      else continue;
+      const reste = Math.min(LIMITES.parEntree, LIMITES.total - total);
+      if (reste <= 0) { log(`zip : limite de ${LIMITES.total / 1048576} Mo décompressés atteinte, le reste de l'archive est ignoré`); break; }
+      try {
+        if (meth === 0) { if (data.length > reste) throw new Error("entrée trop grosse"); brut = data; }
+        else if (meth === 8) brut = await inflerBorne(data, reste);
+        else continue;
+      } catch (x) { log(`${nom} : ignoré (${x.message || x}, limite ${Math.round(reste / 1048576)} Mo)`); continue; }
+      total += brut.length;
       out.push({ nom, texte: new TextDecoder().decode(brut) });
     }
     return out;
@@ -127,6 +145,26 @@ CREATE TABLE titres (conv INTEGER, titre_norm TEXT);
   }
   // hachage FNV-1a (déduplication des messages ; pas un usage cryptographique)
   function fnv(s) { let h = 0x811c9dc5; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return ("0000000" + (h >>> 0).toString(16)).slice(-8); }
+  // v4.0.3 : SHA-256 synchrone (UTF-8) pour l'empreinte des messages importés — remplace l'ancienne empreinte FNV-1a 32 bits
+  // (collisions possibles). Pas d'usage cryptographique de sécurité : identité des messages, comme compiler.py (hashlib.sha256).
+  const K256 = new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+  function sha256(s) {
+    const o = new TextEncoder().encode(String(s)), l = o.length, n = ((l + 9 + 63) >> 6) << 6, b = new Uint8Array(n);
+    b.set(o); b[l] = 0x80; const dv = new DataView(b.buffer); dv.setUint32(n - 8, Math.floor(l / 0x20000000)); dv.setUint32(n - 4, (l << 3) >>> 0);
+    const H = new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]), W = new Uint32Array(64);
+    const r = (x, k) => (x >>> k) | (x << (32 - k));
+    for (let p = 0; p < n; p += 64) {
+      for (let i = 0; i < 16; i++) W[i] = dv.getUint32(p + i * 4);
+      for (let i = 16; i < 64; i++) { const s0 = r(W[i-15], 7) ^ r(W[i-15], 18) ^ (W[i-15] >>> 3), s1 = r(W[i-2], 17) ^ r(W[i-2], 19) ^ (W[i-2] >>> 10); W[i] = (W[i-16] + s0 + W[i-7] + s1) | 0; }
+      let [a, c, d, e, f, g, h, k] = H;
+      for (let i = 0; i < 64; i++) {
+        const t1 = (k + (r(f, 6) ^ r(f, 11) ^ r(f, 25)) + ((f & g) ^ (~f & h)) + K256[i] + W[i]) | 0, t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & c) ^ (a & d) ^ (c & d))) | 0;
+        k = h; h = g; g = f; f = (e + t1) | 0; e = d; d = c; c = a; a = (t1 + t2) | 0;
+      }
+      H[0] += a; H[1] += c; H[2] += d; H[3] += e; H[4] += f; H[5] += g; H[6] += h; H[7] += k;
+    }
+    return Array.from(H, (x) => x.toString(16).padStart(8, "0")).join("");
+  }
   const ENT = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", "#39": "'" };
   function decoder(s) { return String(s || "").replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e) => e[0] === "#" ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : +e.slice(1)) : (ENT[e.toLowerCase()] ?? m)); }
   function texteHtml(h) { return decoder(String(h || "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li|h\d|tr)>/gi, "\n").replace(/<(script|style)[\s\S]*?<\/\1>/gi, "").replace(/<[^>]+>/g, "")).replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim(); }
@@ -213,8 +251,8 @@ CREATE TABLE titres (conv INTEGER, titre_norm TEXT);
       }
       const texte = texteDe(it.content ?? it.text ?? it.message ?? it.body ?? it.markdown ?? it.parts);
       if (!texte.trim()) continue;
-      const role = roleDe(it) || "assistant";
-      out.push({ role, auteur: role === "user" ? "Moi" : nomIa, ts, texte });
+      const r0 = roleDe(it), role = r0 || "assistant";
+      out.push(r0 ? { role, auteur: role === "user" ? "Moi" : nomIa, ts, texte } : { role, auteur: nomIa, ts, texte, roleDevine: true });
     }
     return out;
   }
@@ -326,29 +364,50 @@ CREATE TABLE titres (conv INTEGER, titre_norm TEXT);
     }
     return [];
   }
+  // v4.0.3 : diagnostic quand un fichier ne donne aucune conversation (au lieu d'un simple « format non reconnu »)
+  function raisonEchec(nom, octets) {
+    const n = String(nom || "").toLowerCase(), u = octets instanceof Uint8Array ? octets : new Uint8Array(octets || new ArrayBuffer(0));
+    const debut = new TextDecoder().decode(u.subarray(0, 8));
+    if (debut.startsWith("ELEAIM")) return "c'est déjà une sauvegarde Cortex chiffrée : ouvre-la avec « J'ai déjà une sauvegarde Cortex » sur l'accueil (pas ici)";
+    if (debut.startsWith("ELEAID")) return "c'est un correctif de Cortex (.eaid) : il s'applique tout seul à l'ouverture de ta Cortex, pas ici";
+    if (debut.startsWith("%PDF") || /\.pdf$/.test(n)) return "les PDF ne sont pas encore lus par la v4 : ouvre le PDF, copie le texte de la conversation et colle-le ci-dessous";
+    if (/\.(png|jpe?g|gif|webp|heic|bmp|tiff?)$/.test(n) || [0x89, 0xff, 0x47, 0x52].includes(u[0]) && /^(\x89PNG|\xff\xd8|GIF8|RIFF)/.test(String.fromCharCode(...u.subarray(0, 4))))
+      return "les images (captures d'écran) ne sont pas lues : la v4 ne fait pas de reconnaissance de texte (OCR) ; copie-colle plutôt le texte";
+    if (/\.json$/.test(n)) { try { JSON.parse(new TextDecoder().decode(u).replace(/^\uFEFF/, "")); } catch (e) { return "JSON invalide ou tronqué (téléchargement incomplet ?) : refais l'export"; } return "JSON lu, mais aucune liste de messages trouvée : ce n'est peut-être pas le fichier des conversations (voir le guide d'import)"; }
+    if (/\.html?$/.test(n)) return "page HTML sans conversation reconnue : pour Google Takeout, il faut « Mon activité › Gemini » (voir le guide d'import)";
+    if (/\.csv$/.test(n)) return "CSV sans colonnes de messages reconnues (pour Copilot : le CSV du tableau de bord confidentialité)";
+    if (!/\.(zip|json|jsonl|txt|md|html?|csv)$/.test(n)) return "type de fichier non pris en charge (formats lus : .zip .json .jsonl .html .csv .txt .md)";
+    return "format non reconnu : voir le guide d'import (copier-coller possible)";
+  }
   async function lireFichiers(fichiers, log) {
     const convs = [];
     for (const f of fichiers) {
-      const buf = await f.arrayBuffer();
+      const buf = await f.arrayBuffer(), u = new Uint8Array(buf);
+      const tete = new TextDecoder().decode(u.subarray(0, 6));
+      if (tete === "ELEAIM" || tete === "ELEAID") { log(`${f.name} : 0 conversation — ${raisonEchec(f.name, u)}`); continue; }
       let entrees;
-      try { entrees = /\.zip$/i.test(f.name) ? await dezipper(buf) : [{ nom: f.webkitRelativePath || f.name, texte: new TextDecoder().decode(buf) }]; }
+      try { entrees = /\.zip$/i.test(f.name) || (u[0] === 0x50 && u[1] === 0x4b && u[2] === 3 && u[3] === 4) ? await dezipper(buf, (t) => log(`${f.name} › ${t}`)) : [{ nom: f.webkitRelativePath || f.name, texte: new TextDecoder().decode(buf) }]; }
       catch (e) { log(`${f.name} : illisible (${e.message || e})`); continue; }
-      let n = 0;
-      for (const e of entrees) { let r = []; try { r = analyser(e.nom, e.texte); } catch (x) { r = []; } n += r.length; convs.push(...r); }
-      log(`${f.name} : ${n} conversation(s) reconnue(s)` + (n ? "" : " — format non reconnu : voir le guide d'import (copier-coller possible)"));
+      let n = 0, devines = 0;
+      for (const e of entrees) { let r = []; try { r = analyser(e.nom, e.texte); } catch (x) { r = []; } n += r.length; for (const c of r) for (const m of c.msgs || []) if (m.roleDevine) devines++; convs.push(...r); }
+      log(`${f.name} : ${n} conversation(s) reconnue(s)` + (n ? "" : " — " + (entrees.length === 1 ? raisonEchec(entrees[0].nom, entrees[0].nom === f.name || entrees[0].nom === f.webkitRelativePath ? u : new TextEncoder().encode(entrees[0].texte)) : "aucun fichier de conversations reconnu dans l'archive : voir le guide d'import"))
+        + (devines ? ` · ${devines} message(s) sans rôle clair, classé(s) « IA »` : ""));
     }
     return convs;
   }
 
   // ---------------------------------------------------------------- écriture dans la base (création OU ajout, sans doublon)
+  // v4.0.3 : une même conversation présente deux fois dans un lot (deux exports qui se chevauchent) est FUSIONNÉE (avant : la
+  // seconde occurrence était ignorée et ses nouveaux messages perdus). Les doublons sont reconnus par comparaison EXACTE
+  // (rôle, horodatage, texte), sans empreinte courte ; la colonne sha256 reçoit un vrai SHA-256 de « rôle|horodatage|texte ».
+  const cleMsg = (role, ts, texte) => role + "\u0000" + (ts || "") + "\u0000" + texte;
   function ajouter(d, convs, log = () => {}) {
-    const vus = new Set();
     let mid = (d.exec("SELECT coalesce(max(id),0) FROM messages")[0] || { values: [[0]] }).values[0][0];
     let cid = (d.exec("SELECT coalesce(max(id),0) FROM conversations")[0] || { values: [[0]] }).values[0][0];
     let nC = 0, nM = 0, nIgnores = 0;
     d.exec("BEGIN");
     const selC = d.prepare("SELECT id FROM conversations WHERE ia=? AND conv_id=?");
-    const selH = d.prepare("SELECT sha256 FROM messages WHERE conv=?");
+    const selH = d.prepare("SELECT role, ts_paris, raw_text FROM messages WHERE conv=?");
     const insC = d.prepare("INSERT INTO conversations (id, conv_id, ia, titre, url, date_debut, date_fin, statut_horodatage, collecteur, origine, nb_messages) VALUES (?,?,?,?,?,?,?,?,?,?,?)");
     const insM = d.prepare("INSERT INTO messages (id, conv, ordre, role, auteur, ts_paris, jour, raw_text, sha256) VALUES (?,?,?,?,?,?,?,?,?)");
     const insF = d.prepare("INSERT INTO msg_fts (rowid, norm) VALUES (?,?)");
@@ -356,12 +415,11 @@ CREATE TABLE titres (conv INTEGER, titre_norm TEXT);
     try {
       for (const c of convs) {
         const msgs = (c.msgs || []).filter((m) => String(m.texte || "").trim());
-        const cle = c.ia + "|" + c.conv_id;
-        if (!msgs.length || vus.has(cle)) continue; vus.add(cle);
+        if (!msgs.length) continue;
         selC.bind([c.ia, String(c.conv_id)]); const existe = selC.step() ? selC.get()[0] : null; selC.reset();
         let conv = existe, deja = new Set(), ordre0 = 0;
-        if (existe) { selH.bind([existe]); while (selH.step()) { deja.add(selH.get()[0]); ordre0++; } selH.reset(); }
-        const nouveaux = msgs.filter((m) => { const h = "fnv:" + fnv(m.role + "|" + (m.ts || "") + "|" + m.texte); m._h = h; if (deja.has(h)) return false; deja.add(h); return true; });
+        if (existe) { selH.bind([existe]); while (selH.step()) { const [r, t, x] = selH.get(); deja.add(cleMsg(r, t, x)); ordre0++; } selH.reset(); }
+        const nouveaux = msgs.filter((m) => { const k = cleMsg(m.role, m.ts, m.texte); if (deja.has(k)) return false; deja.add(k); m._h = sha256(m.role + "|" + (m.ts || "") + "|" + m.texte); return true; });
         if (!nouveaux.length) { nIgnores++; continue; }
         if (!existe) {
           cid++; conv = cid; nC++;
@@ -395,6 +453,6 @@ CREATE TABLE titres (conv INTEGER, titre_norm TEXT);
     log(`Base construite : ${r.conversations} conversations, ${r.messages} messages.`);
     return d;
   }
-  return { construire, ajouter, lireFichiers, baseNeuve, analyser, coller, dezipper, norm, csv, takeoutHtml, generique, dateTexte, fnv, LABELS };
+  return { construire, ajouter, lireFichiers, baseNeuve, analyser, coller, dezipper, norm, csv, takeoutHtml, generique, dateTexte, fnv, sha256, raisonEchec, LIMITES, LABELS };
 })();
 if (typeof module !== "undefined") module.exports = ElephantVierge;
