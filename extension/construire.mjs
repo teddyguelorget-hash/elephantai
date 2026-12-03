@@ -8,7 +8,7 @@ const ici = path.dirname(new URL(import.meta.url).pathname);
 const src = process.env.EAI_SRC || path.join(ici, "src"), web = process.env.EAI_WEB || path.join(ici, "..", "web"), sortie = process.env.EAI_SORTIE || ici, VIERGE = process.env.EAI_VIERGE === "1";
 const ctx = { globalThis: {} }; ctx.globalThis = ctx; vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(web, "sites.js"), "utf8"), ctx);
 const SITES = ctx.EAI_SITES.SITES;
-const VERSION = "4.0.2";
+const VERSION = "4.0.3";
 const hotes = SITES.flatMap((s) => s.matches);
 const local = ["http://127.0.0.1/*", "http://localhost/*"];
 const contentScripts = [

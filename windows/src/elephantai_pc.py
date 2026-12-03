@@ -31,7 +31,7 @@ from pathlib import Path
 NOM_CORTEX = "cortex.sqlite.gz.enc"
 NOM_MANIFESTE = "manifeste.json"
 MAGIC = (b"ELEAIM2", b"ELEAIM1")  # en-têtes de Cortex acceptés : v2 (écrit depuis la 4.0.0) et v1 (anciens fichiers)
-VERSION = "4.0.2"
+VERSION = "4.0.3"
 ID_SUR = re.compile(r"^[A-Za-z0-9._-]{1,120}$")
 MAX_CORPS = 8 * 1024 * 1024
 MAX_CORTEX = 700 * 1024 * 1024  # seule la route /api/importer peut recevoir un fichier Cortex (57 Mo aujourd'hui)
