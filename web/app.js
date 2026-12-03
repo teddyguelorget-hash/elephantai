@@ -71,30 +71,49 @@ async function idbPut(k, v) { const d = await idb(); return new Promise((ok, ko)
 
 // ------------------------------------------------------------------ chiffrement (identique à core/eai2.py ; voir docs/ARCHITECTURE.md)
 // v1 (lecture seule) : "ELEAIM1" | sel 16 | nonce 12 | AES-256-GCM            (PBKDF2-SHA256 600 000 implicite)
-// v2 (écrit)         : "ELEAIM2" | kdf 1 o | itérations u32 BE | sel 16 | nonce 12 | AES-256-GCM, AAD = les 40 octets d'en-tête
+// v2                 : "ELEAIM2" | kdf 1 o | paramètres 4 o | sel 16 | nonce 12 | AES-256-GCM, AAD = les 40 octets d'en-tête
+//   kdf 1 = PBKDF2-HMAC-SHA256 : paramètres = itérations u32 BE (lu toujours ; écrit jusqu'à la 4.0.3)
+//   kdf 2 = Argon2id (RFC 9106, version 0x13) : paramètres = passes t (1 o) | voies p (1 o) | mémoire en Mio (u16 BE) — écrit depuis la 4.0.4
+//   (bibliothèque : web/argon2-wasm.js = hash-wasm 4.13.0, MIT, WebAssembly ; vérifiée contre le vecteur de référence d'Argon2)
 // Type "D" (ELEAID1/ELEAID2) = correctif de Cortex, même schéma. Sel et nonce neufs à chaque chiffrement. La phrase n'est jamais journalisée.
-const MAGIC = "ELEAIM2", KDF_PBKDF2_SHA256 = 1, ITERATIONS = 600000, ITER_MIN = 600000, ITER_MAX = 10000000, ENTETE_V2 = 40;
+const MAGIC = "ELEAIM2", KDF_PBKDF2_SHA256 = 1, KDF_ARGON2ID = 2, ITERATIONS = 600000, ITER_MIN = 600000, ITER_MAX = 10000000, ENTETE_V2 = 40;
+const ARGON2 = { t: 3, p: 1, mMio: 64 }; // RFC 9106 §4, 2e choix recommandé (64 Mio) : supportable par un téléphone
+const A2_BORNES = { t: [2, 10], p: [1, 4], mMio: [19, 1024] }; // hors bornes : refus AVANT tout calcul (en-tête affaibli ou démesuré)
 function enteteDe(buf) {
   if (!buf || buf.byteLength < 7 + 16 + 12 + 16) return null;
   const u = new Uint8Array(buf), m = new TextDecoder().decode(u.subarray(0, 7));
   if (!/^ELEAI[MD][12]$/.test(m)) return null;
   const type = m[5], version = +m[6];
-  if (version === 1) return { type, version, iterations: ITERATIONS, sel: u.slice(7, 23), iv: u.slice(23, 35), aad: null, debut: 35 };
+  if (version === 1) return { type, version, kdf: KDF_PBKDF2_SHA256, iterations: ITERATIONS, sel: u.slice(7, 23), iv: u.slice(23, 35), aad: null, debut: 35 };
   if (u.byteLength < ENTETE_V2 + 16) return null;
-  const it = new DataView(u.buffer, u.byteOffset + 8, 4).getUint32(0, false);
-  return { type, version, kdf: u[7], iterations: it, sel: u.slice(12, 28), iv: u.slice(28, 40), aad: u.slice(0, ENTETE_V2), debut: ENTETE_V2 };
+  const dv = new DataView(u.buffer, u.byteOffset + 8, 4), e = { type, version, kdf: u[7], sel: u.slice(12, 28), iv: u.slice(28, 40), aad: u.slice(0, ENTETE_V2), debut: ENTETE_V2 };
+  if (e.kdf === KDF_ARGON2ID) e.argon2 = { t: u[8], p: u[9], mMio: dv.getUint16(2, false) };
+  else e.iterations = dv.getUint32(0, false);
+  return e;
 }
 function estCortex(buf) { const e = enteteDe(buf); return !!e && e.type === "M"; }
-async function cleDe(phrase, sel, iterations = ITERATIONS) {
-  const b = await crypto.subtle.importKey("raw", new TextEncoder().encode(normPhrase(phrase)), "PBKDF2", false, ["deriveKey"]);
-  return crypto.subtle.deriveKey({ name: "PBKDF2", salt: sel, iterations, hash: "SHA-256" }, b, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+const dansBornes = (v, [a, b]) => Number.isInteger(v) && v >= a && v <= b;
+function verifierKdf(e) {
+  if (e.kdf === KDF_PBKDF2_SHA256) { if (e.iterations < ITER_MIN || e.iterations > ITER_MAX) throw new Error("En-tête refusé (nombre d'itérations hors limites). Rien n'a été modifié."); return; }
+  if (e.kdf === KDF_ARGON2ID) { const a = e.argon2; if (!dansBornes(a.t, A2_BORNES.t) || !dansBornes(a.p, A2_BORNES.p) || !dansBornes(a.mMio, A2_BORNES.mMio)) throw new Error("En-tête refusé (paramètres Argon2id hors limites). Rien n'a été modifié."); return; }
+  throw new Error("Format de clé inconnu : mets elephantAI à jour pour ouvrir ce fichier.");
+}
+async function cleDe(phrase, sel, e = { kdf: KDF_PBKDF2_SHA256, iterations: ITERATIONS }) {
+  const p = new TextEncoder().encode(normPhrase(phrase));
+  if (e.kdf === KDF_ARGON2ID) {
+    const H = globalThis.hashwasm;
+    if (!H || !H.argon2id) throw new Error("Module Argon2id absent (web/argon2-wasm.js) : réinstalle elephantAI.");
+    const brut = await H.argon2id({ password: p, salt: sel, iterations: e.argon2.t, parallelism: e.argon2.p, memorySize: e.argon2.mMio * 1024, hashLength: 32, outputType: "binary" });
+    return crypto.subtle.importKey("raw", brut, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+  }
+  const b = await crypto.subtle.importKey("raw", p, "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt: sel, iterations: e.iterations, hash: "SHA-256" }, b, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 }
 async function dechiffrer(buf, phrase) {
   const e = enteteDe(buf);
   if (!e) throw new Error("Ce fichier n'est pas un fichier elephantAI (ou il est d'une version plus récente : mets l'appli à jour).");
-  if (e.version === 2 && e.kdf !== KDF_PBKDF2_SHA256) throw new Error("Format de clé inconnu : mets elephantAI à jour pour ouvrir ce fichier.");
-  if (e.iterations < ITER_MIN || e.iterations > ITER_MAX) throw new Error("En-tête refusé (nombre d'itérations hors limites). Rien n'a été modifié.");
-  const u = new Uint8Array(buf), cle = await cleDe(phrase, e.sel, e.iterations);
+  verifierKdf(e);
+  const u = new Uint8Array(buf), cle = await cleDe(phrase, e.sel, e);
   const algo = e.aad ? { name: "AES-GCM", iv: e.iv, additionalData: e.aad } : { name: "AES-GCM", iv: e.iv };
   let clair;
   try { clair = await crypto.subtle.decrypt(algo, cle, u.slice(e.debut)); }
@@ -103,13 +122,17 @@ async function dechiffrer(buf, phrase) {
   if (h[0] === 0x1f && h[1] === 0x8b) clair = await new Response(new Blob([clair]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
   return clair;
 }
-async function chiffrer(octets, phrase) {
+// 4.0.4 : écrit en Argon2id ; « kdf: 1 » reste possible (tests, outils) pour produire un fichier lisible par une 4.0.3
+async function chiffrer(octets, phrase, kdf = KDF_ARGON2ID) {
   const gz = await new Response(new Blob([octets]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
   const sel = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
-  const entete = new Uint8Array(ENTETE_V2);
-  entete.set(new TextEncoder().encode(MAGIC), 0); entete[7] = KDF_PBKDF2_SHA256; new DataView(entete.buffer).setUint32(8, ITERATIONS, false);
+  const entete = new Uint8Array(ENTETE_V2), dv = new DataView(entete.buffer);
+  entete.set(new TextEncoder().encode(MAGIC), 0); entete[7] = kdf;
+  if (kdf === KDF_ARGON2ID) { entete[8] = ARGON2.t; entete[9] = ARGON2.p; dv.setUint16(10, ARGON2.mMio, false); }
+  else dv.setUint32(8, ITERATIONS, false);
   entete.set(sel, 12); entete.set(iv, 28);
-  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: entete }, await cleDe(phrase, sel, ITERATIONS), gz);
+  const e = kdf === KDF_ARGON2ID ? { kdf, argon2: ARGON2 } : { kdf, iterations: ITERATIONS };
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: entete }, await cleDe(phrase, sel, e), gz);
   const out = new Uint8Array(ENTETE_V2 + ct.byteLength);
   out.set(entete, 0); out.set(new Uint8Array(ct), ENTETE_V2);
   return out.buffer;
@@ -136,9 +159,11 @@ function lienDirect(url) {
   const m = String(url).match(/\/d\/([\w-]{20,})/) || String(url).match(/[?&]id=([\w-]{20,})/) || String(url).trim().match(/^([\w-]{25,60})$/); // lien Drive OU simple identifiant de fichier
   return m ? `https://drive.usercontent.google.com/download?id=${m[1]}&export=download&confirm=t` : url;
 }
+function etatMajAndroid(r) { return r.connexion === "avec" && r.lien_manifeste ? "Mise à jour automatique : lien de manifeste réglé (vérifiée à l'ouverture)." : "Mise à jour automatique : aucun lien de manifeste réglé (import manuel)."; }
 async function verifierMajAndroid() {
   const r = reglages();
-  if (r.connexion !== "avec" || !r.lien_manifeste) return "Mise à jour automatique : aucun lien de manifeste réglé (import manuel).";
+  // 4.0.4 : sans lien réglé, rien à dire sur l'accueil (le Mode Zen reste épuré) ; l'état est affiché dans Réglages (etatMajAndroid)
+  if (r.connexion !== "avec" || !r.lien_manifeste) return "";
   try {
     const man = JSON.parse(new TextDecoder().decode(await telecharger(lienDirect(r.lien_manifeste))));
     const local = await idbGet("manifeste");
@@ -196,12 +221,12 @@ async function demarrer() {
   const aUneBase = !!blob || (base === "vierge" && !!(await idbGet("vierge")));
   aUneBaseAppareil = aUneBase || !!(await idbGet("vierge")) || (!PC && !!(await idbGet("cortex")));
   if (db) return; // v4.0.3 : la démo (ou une base) a été ouverte pendant le chargement : ne pas écraser l'écran ni l'état
-  if (editionVierge && !aUneBase) info = "Aucune base sur cet appareil pour l'instant : c'est normal au premier lancement. Touche « Créer ma base » (le bouton « ? » explique tout, même sans connexion).";
+  if ((editionVierge || !info) && !aUneBase) info = "Aucune base sur cet appareil pour l'instant : c'est normal au premier lancement. Touche « Créer ma base » (le bouton « ? » explique tout, même sans connexion).";
   $("#ouvrirInfo").textContent = info + (man && man.fabrique_le ? ` Fabriquée le ${dateFr(man.fabrique_le)}.` : "");
   $("#repliInfo").textContent = info;
   replierCortex(aUneBase);
   $("#formPhrase").hidden = !blob && base !== "vierge";
-  $("#etat").textContent = blob ? "Cortex verrouillée : entre ta phrase." : "Pas encore de Cortex sur cet appareil.";
+  $("#etat").textContent = blob ? "Cortex verrouillée : entre ta phrase." : "Pas encore de base sur cet appareil.";
   chips(); montrer(Conference.mode() === "conference" ? "conference" : "ouvrir");
   if (blob) $("#phrase").focus({ preventScroll: true });
   if (!aUneBaseAppareil && !localStorage.getItem("eai4-tuto")) afficherTuto(0); // 1er lancement : l'éléphant se présente
@@ -226,7 +251,7 @@ async function ouvrirDemo() {
     journal("ouverture", { base: "demo" });
     apresOuverture();
     toast("Démo fictive ouverte : essaie « pain perdu ». Rien n'est enregistré ; 🔒 pour la refermer.", 5000);
-  } catch (e) { $("#etat").textContent = "Pas encore de Cortex sur cet appareil."; $("#ouvrirErreur").textContent = "Démo indisponible : " + (e.message || e); }
+  } catch (e) { $("#etat").textContent = "Pas encore de base sur cet appareil."; $("#ouvrirErreur").textContent = "Démo indisponible : " + (e.message || e); }
 }
 function replierCortex(aUneBase) {
   const ouvert = aUneBase || cortexDeplie;
@@ -265,7 +290,22 @@ async function ouvrirSansProgression(phrase) {
   apresOuverture();
 }
 
+// 4.0.4 : verrouillage automatique après inactivité (demandé par Gemini et ChatGPT). Défaut : 15 min ; Réglages : 5, 15, 30, 60 min ou jamais.
+// Refermer = la base déchiffrée quitte la mémoire (comme 🔒) ; la phrase n'est de toute façon jamais gardée. La démo fictive n'est pas concernée.
+const VERROU_DEF_MIN = 15;
+let derniereActivite = Date.now();
+function minutesVerrou() { const v = localStorage.getItem("eai4-verrou-min"), n = v === null ? VERROU_DEF_MIN : Number(v); return Number.isFinite(n) && n >= 0 ? n : VERROU_DEF_MIN; }
+function verrouiller() { if (db) db.close(); db = null; enDemo = false; aCherche = false; $("#btnVerrou").hidden = true; $("#res").innerHTML = ""; return demarrer(); }
+function verifierVerrou() {
+  const m = minutesVerrou();
+  if (db && !enDemo && m > 0 && Date.now() - derniereActivite >= m * 60000) { verrouiller(); toast(`Base refermée après ${m} min sans activité (Réglages › Verrouillage automatique).`); }
+}
+["pointerdown", "keydown", "wheel", "touchstart", "input"].forEach((ev) => document.addEventListener(ev, () => { derniereActivite = Date.now(); }, { passive: true, capture: true }));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) verifierVerrou(); }); // retour sur l'appli après une longue absence
+setInterval(verifierVerrou, 1000);
+$("#rVerrou").addEventListener("change", (e) => { localStorage.setItem("eai4-verrou-min", e.target.value); derniereActivite = Date.now(); toast(+e.target.value ? `Verrouillage automatique : après ${e.target.selectedOptions[0].textContent} sans activité.` : "Verrouillage automatique coupé."); });
 function apresOuverture() {
+  derniereActivite = Date.now();
   const nb = q1("SELECT valeur v FROM info WHERE cle='nb_messages'"), fab = q1("SELECT valeur v FROM info WHERE cle='fabrique_le'");
   // v4.0.3 : le filtre « Statut » et la vue « Médias » ne s'affichent que si la base en contient (sinon : options vides, retirées)
   try { $("#fsStatut").hidden = !q1("SELECT 1 v FROM messages WHERE statut IS NOT NULL LIMIT 1"); } catch (e) { $("#fsStatut").hidden = true; }
@@ -477,8 +517,10 @@ async function vueReglages() {
   $$("input[name=rCnx]").forEach((x) => (x.checked = x.value === r.connexion));
   $("#rLien").value = r.lien_manifeste || "";
   $("#rConference").checked = conferenceActive(); $("#rHistorique").checked = !!r.historique;
+  $("#rVerrou").value = String(minutesVerrou());
+  $("#rConfBloc").hidden = EAI_CONFIG.conferenceIncluse === false; $("#rConfAbsente").hidden = EAI_CONFIG.conferenceIncluse !== false;
   $("#rLienBloc").hidden = !!PC; $("#rQuitter").hidden = !PC;
-  $("#rDrive").textContent = PC ? (PC.drive ? `Dossier de mise à jour indiqué : ${PC.drive}` : "Aucun dossier de mise à jour indiqué (import manuel).") : "";
+  $("#rDrive").textContent = PC ? (PC.drive ? `Dossier de mise à jour indiqué : ${PC.drive}` : "Aucun dossier de mise à jour indiqué (import manuel).") : etatMajAndroid(r);
   const man = PC ? PC.cortex_local : await idbGet("manifeste");
   $("#rBase").textContent = base === "vierge" ? "Base active : ta base (fabriquée à partir de tes exports)." : `Base active : Cortex importée${man ? " · version " + (man.version || "?") : ""}.`;
   $("#rBascule").textContent = base === "vierge" ? "Passer à la Cortex importée" : "Passer à ma base (exports)";
@@ -492,7 +534,8 @@ async function enregistrerReglages() {
   $("#rOk").textContent = "Réglages enregistrés sur cet appareil."; journal("reglages", { connexion: r.connexion, conference: conferenceActive() });
 }
 // v4 : la conférence multi-IA est une fonction FACULTATIVE, coupée par défaut (config.js → fonctions.conference ; choix de l'utilisateur dans Réglages)
-function conferenceActive() { const v = localStorage.getItem("eai4-conference"); return v === null ? !!(EAI_CONFIG.fonctions && EAI_CONFIG.fonctions.conference) : v === "1"; }
+// 4.0.4 : les binaires officiels n'embarquent pas le module (outils/edition_sans_conference.py → conferenceIncluse: false)
+function conferenceActive() { if (EAI_CONFIG.conferenceIncluse === false) return false; const v = localStorage.getItem("eai4-conference"); return v === null ? !!(EAI_CONFIG.fonctions && EAI_CONFIG.fonctions.conference) : v === "1"; }
 function appliquerConference() {
   const oui = conferenceActive();
   $("#modeBascule").hidden = !oui; if (!oui) $("#blocConf").hidden = true;
@@ -658,7 +701,7 @@ document.addEventListener("click", async (e) => {
     case "rEffacerHist": histMemoire = []; localStorage.removeItem("eai4-hist"); chips(); return toast("Recherches récentes effacées.");
     case "btnDemo": return ouvrirDemo();
     case "btnTuto": localStorage.removeItem("eai4-tuto"); if (!db) montrer("ouvrir"); else montrer("ouvrir"); afficherTuto(0); return window.scrollTo(0, 0);
-    case "btnVerrou": if (db) db.close(); db = null; enDemo = false; aCherche = false; $("#btnVerrou").hidden = true; $("#res").innerHTML = ""; return demarrer();
+    case "btnVerrou": return verrouiller();
     case "btnVierge": return ouvrirImport();
     case "vAnnuler": return montrer("ouvrir");
     case "vCreer": return creerVierge();

@@ -11,6 +11,7 @@ elephantAI (AGPL-3.0-only / licence commerciale) utilise ou distribue les compos
 | sql.js 1.x | `web/sql-wasm.js`, `web/sql-wasm.wasm` | MIT | © 2017 sql.js authors (voir https://github.com/sql-js/sql.js/blob/master/AUTHORS) |
 | SQLite (compilé dans sql-wasm.wasm) | idem | Domaine public | https://sqlite.org/copyright.html |
 | Exécution Emscripten (dans sql-wasm.*) | idem | MIT / NCSA | © Emscripten authors |
+| hash-wasm 4.13.0 (Argon2id, WebAssembly embarqué) | `web/argon2-wasm.js` (fichier `dist/argon2.umd.min.js` du paquet npm, non modifié) | MIT | © 2020 Dani Biró — https://github.com/Daninet/hash-wasm |
 | Gradle Wrapper | `android/source/android/gradle/wrapper/gradle-wrapper.jar`, `gradlew`, `gradlew.bat` | Apache-2.0 | © Gradle Inc. |
 | Modèle de projet Capacitor (fichiers d'exemple de tests, ressources Android standard) | `android/source/android/...` | MIT | © 2017-présent Drifty Co. |
 
@@ -35,7 +36,7 @@ Fixées par `android/source/package-lock.json` et `android/source/android/variab
 | `cryptography` (Python) | Apache-2.0 **OU** BSD-3-Clause (au choix) | `core/eai2.py`, `windows/src/elephantai_pc.py` |
 | Bibliothèque standard Python (`sqlite3`, `http.server`…) | PSF License 2.0 | idem ; embarquée dans le zip Windows (`windows/build.sh`) |
 | Bibliothèque standard Go | BSD-3-Clause | `windows/src/lanceur.go` (compilée dans le `.exe`) |
-| WebCrypto du navigateur (AES-GCM, PBKDF2) | fourni par le navigateur | `web/*.js` |
+| WebCrypto du navigateur (AES-GCM, PBKDF2 ; Argon2id via hash-wasm) | fourni par le navigateur | `web/*.js` |
 
 ## Dépendances de test (non distribuées)
 

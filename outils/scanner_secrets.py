@@ -56,7 +56,7 @@ def main():
                     pass  # Cortex de démonstration : s'ouvre avec la phrase publique de DEMO/cortex-demo/PHRASE-DEMO.txt
                 else:
                     hits.append(f"fichier sensible : {rel}")
-            if p.suffix.lower() in TXT_EXT and p.name != "sql-wasm.js":
+            if p.suffix.lower() in TXT_EXT and p.name not in ("sql-wasm.js", "argon2-wasm.js"):
                 t = p.read_text(encoding="utf-8", errors="replace")
                 for k, rx in SECRETS.items():
                     if p.name == "scanner_secrets.py":

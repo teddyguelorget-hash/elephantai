@@ -7,22 +7,24 @@
 //   3) « zéro réseau » vérifiable : inventaire EXACT des appels réseau du code (fetch, XMLHttpRequest, WebSocket, EventSource,
 //      sendBeacon, urllib, http.client, requests, socket), chacun justifié ; CSP connect-src bornée ; permissions Android.
 // Toute nouvelle connexion réseau fait échouer ce test tant qu'elle n'est pas ajoutée (et justifiée) dans AUTORISES ci-dessous.
-import fs from "node:fs"; import path from "node:path"; import os from "node:os"; import { execFileSync } from "node:child_process";
+import fs from "node:fs"; import path from "node:path"; import os from "node:os"; import { execFileSync } from "node:child_process"; import { createRequire } from "node:module";
 const R = path.resolve(new URL("../..", import.meta.url).pathname), W = R + "/web";
 const res = []; const ok = (n, c, d = "") => { res.push({ n, c: !!c }); console.log((c ? "OK  " : "KO  ") + n + (c ? "" : "  — " + String(d).slice(0, 400))); };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "eai4-secu-"));
+globalThis.hashwasm = createRequire(import.meta.url)(W + "/argon2-wasm.js"); // 4.0.4 : Argon2id
 // ---------------------------------------------------------------- 1. chiffrement (JS de l'appli)
 const app = fs.readFileSync(W + "/app.js", "utf8");
 const bloc = app.slice(app.indexOf('const MAGIC = "ELEAIM2"'), app.indexOf("async function sha256hex"));
 const C = new Function("normPhrase", bloc + "; return { chiffrer, dechiffrer, estCortex, enteteDe };")((p) => String(p || "").trim().normalize("NFC").replace(/[\u2019\u2018\u02bc]/g, "'"));
 const PH = "phrase de test jetable 456", DATA = new TextEncoder().encode("contenu fictif ".repeat(50));
 const u8 = (b) => new Uint8Array(b), hex = (a) => Buffer.from(a).toString("hex");
-const e1 = await C.chiffrer(DATA, PH), e2 = await C.chiffrer(DATA, PH), h1 = C.enteteDe(e1), h2 = C.enteteDe(e2);
-ok("JS : en-tête versionné ELEAIM2, kdf 1 (PBKDF2-SHA256), 600 000 itérations", h1 && h1.version === 2 && h1.type === "M" && h1.kdf === 1 && h1.iterations === 600000, JSON.stringify(h1 && { v: h1.version, k: h1.kdf, i: h1.iterations }));
+// 4.0.4 : l'appli écrit en Argon2id (kdf 2, testé dans tests/v4/test-v404.mjs) ; ici, le format PBKDF2 (kdf 1), toujours lu et encore écrivable
+const e1 = await C.chiffrer(DATA, PH, 1), e2 = await C.chiffrer(DATA, PH, 1), h1 = C.enteteDe(e1), h2 = C.enteteDe(e2);
+ok("JS : en-tête versionné ELEAIM2, kdf 1 (PBKDF2-SHA256), 600 000 itérations (chiffrer(…, 1))", h1 && h1.version === 2 && h1.type === "M" && h1.kdf === 1 && h1.iterations === 600000, JSON.stringify(h1 && { v: h1.version, k: h1.kdf, i: h1.iterations }));
 ok("JS : sel aléatoire différent à chaque chiffrement (même phrase, mêmes données)", hex(h1.sel) !== hex(h2.sel));
 ok("JS : nonce (IV) aléatoire différent à chaque chiffrement", hex(h1.iv) !== hex(h2.iv));
 ok("JS : chiffrés différents pour des données identiques", hex(u8(e1).slice(40)) !== hex(u8(e2).slice(40)));
-const ivs = new Set(); for (let i = 0; i < 20; i++) ivs.add(hex(C.enteteDe(await C.chiffrer(DATA, PH)).iv));
+const ivs = new Set(); for (let i = 0; i < 20; i++) ivs.add(hex(C.enteteDe(await C.chiffrer(DATA, PH, 1)).iv));
 ok("JS : 20 chiffrements → 20 nonces distincts", ivs.size === 20);
 ok("JS : aller-retour", hex(u8(await C.dechiffrer(e1, PH))) === hex(DATA));
 const refuse = async (buf, rx) => { try { await C.dechiffrer(buf, PH); return false; } catch (e) { return rx.test(e.message) || e.message; } };
@@ -78,7 +80,7 @@ const pyb = fs.readFileSync(tmp + "/py-v2.enc");
 ok("JS : lit le format v2 écrit par Python", hex(u8(await C.dechiffrer(pyb.buffer.slice(pyb.byteOffset, pyb.byteOffset + pyb.byteLength), PH))) === hex(DATA));
 // ---------------------------------------------------------------- 2. aucune phrase / clé dans les journaux
 const lister = (dir, ext) => fs.readdirSync(R + "/" + dir, { recursive: true }).filter((f) => ext.some((e) => f.endsWith(e))).map((f) => dir + "/" + f);
-const JS = [...lister("web", [".js"]).filter((f) => !f.endsWith("sql-wasm.js")), ...lister("extension/src", [".js"])];
+const JS = [...lister("web", [".js"]).filter((f) => !f.endsWith("sql-wasm.js") && !f.endsWith("argon2-wasm.js")), ...lister("extension/src", [".js"])];
 const PY = [...fs.readdirSync(R).filter((f) => f.endsWith(".py")), ...lister("core", [".py"]), ...lister("outils", [".py"]), ...lister("windows/src", [".py"]), ...lister("uia", [".py"])];
 const lire = (f) => fs.readFileSync(R + "/" + f, "utf8");
 const fuitesLog = [];

@@ -84,7 +84,7 @@ CREATE TABLE titres (conv INTEGER, titre_norm TEXT);
   // v4.0.3 : les exports ChatGPT/DeepSeek sont des ARBRES (mapping/parent/children) : une réponse régénérée ou une question
   // modifiée crée une branche. Le fil principal = chemin racine → current_node (le fil vu à l'écran ; avant : tout l'arbre était
   // aplati et trié par date). Pour ChatGPT, les messages des AUTRES branches ne sont pas perdus : ils sont gardés à part, dans une
-  // conversation « ↳ branches alternatives » liée (même conv_id + « #branches »). Sans current_node : tous les nœuds, comme avant.
+  // conversation « ↳ branches alternatives » liée (même conv_id + « #branches »). DeepSeek aussi depuis la 4.0.4. Sans current_node : tous les nœuds, comme avant.
   function cheminCourant(c) {
     const map = c.mapping || {}; let id = c.current_node; if (!id || !map[id]) return null;
     const out = [], vu = new Set();
@@ -225,19 +225,25 @@ CREATE TABLE titres (conv INTEGER, titre_norm TEXT);
     return Object.entries(parJour).map(([j, msgs]) => ({ ia: "gemini", conv_id: "takeout-" + j, titre: "Gemini — " + j, msgs: trierTs(msgs) }));
   }
   // DeepSeek : export « mapping » (nœuds avec fragments REQUEST / RESPONSE)
+  // 4.0.4 : comme pour ChatGPT, les autres branches (réponse régénérée, question modifiée) sont gardées à part, dans « ↳ branches alternatives »
   function deepseekMapping(d) {
-    return d.filter((c) => c && c.mapping).map((c) => {
-      const msgs = [], chemin = cheminCourant(c);
-      for (const n of chemin || Object.values(c.mapping)) {
-        const m = n && n.message; if (!m || !Array.isArray(m.fragments)) continue;
-        for (const f of m.fragments) {
-          if (!f || !f.content || /THINK/i.test(f.type || "")) continue;
-          const user = /REQUEST|USER/i.test(f.type || "");
-          msgs.push({ role: user ? "user" : "assistant", auteur: user ? "Moi" : "DeepSeek", ts: iso(m.inserted_at), texte: String(f.content) });
-        }
+    const versMsgs = (n) => {
+      const m = n && n.message, out = []; if (!m || !Array.isArray(m.fragments)) return out;
+      for (const f of m.fragments) {
+        if (!f || !f.content || /THINK/i.test(f.type || "")) continue;
+        const user = /REQUEST|USER/i.test(f.type || "");
+        out.push({ role: user ? "user" : "assistant", auteur: user ? "Moi" : "DeepSeek", ts: iso(m.inserted_at), texte: String(f.content) });
       }
+      return out;
+    };
+    return d.filter((c) => c && c.mapping).flatMap((c) => {
+      const chemin = cheminCourant(c), msgs = (chemin || Object.values(c.mapping)).flatMap(versMsgs);
       if (!chemin) trierTs(msgs);
-      return { ia: "deepseek", conv_id: c.id || c.title, titre: c.title, url: c.id ? "https://chat.deepseek.com/a/chat/s/" + c.id : null, msgs };
+      const id = c.id || c.title, url = c.id ? "https://chat.deepseek.com/a/chat/s/" + c.id : null;
+      const surChemin = new Set(chemin || []);
+      const autres = chemin ? trierTs(Object.values(c.mapping).filter((n) => n && !surChemin.has(n)).flatMap(versMsgs).filter((m) => m.texte.trim())) : [];
+      const principal = { ia: "deepseek", conv_id: id, titre: c.title, url, msgs, branchesAlternatives: autres.length };
+      return autres.length ? [principal, { ia: "deepseek", conv_id: id + "#branches", titre: "↳ branches alternatives — " + (c.title || "(sans titre)"), url, msgs: autres, estBranches: true }] : [principal];
     });
   }
   // lecture GÉNÉRIQUE d'un JSON inconnu (Perplexity, Mistral, nouveaux formats) : cherche des listes de messages

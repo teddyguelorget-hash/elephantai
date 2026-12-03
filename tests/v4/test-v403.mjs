@@ -8,6 +8,7 @@ import { createRequire } from "node:module"; import { execFileSync } from "node:
 const require = createRequire(import.meta.url);
 const R = path.resolve(new URL("../..", import.meta.url).pathname), W = R + "/web";
 const res = []; const ok = (n, c, d = "") => { res.push({ n, c: !!c }); console.log((c ? "OK  " : "KO  ") + n + (c ? "" : "  — " + String(d).slice(0, 300))); };
+globalThis.hashwasm = require(W + "/argon2-wasm.js"); // 4.0.4 : Argon2id (web/argon2-wasm.js, chargé par index.html avant app.js)
 const initSqlJs = require(W + "/sql-wasm.js"); const V = require(W + "/vierge.js");
 const SQL = await initSqlJs({ wasmBinary: fs.readFileSync(W + "/sql-wasm.wasm") });
 const enc = (s) => new TextEncoder().encode(s);

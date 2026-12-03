@@ -9,7 +9,7 @@ RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 V = open(os.path.join(RACINE, "VERSION")).read().split()[0]
 EXT_TXT = {".js", ".mjs", ".css", ".html", ".json", ".py", ".md", ".txt", ".sh", ".gradle", ".xml", ".java", ".properties", ".svg", ".jsonl", ".bat", ".pro"}
 EXC_DIRS = {"livraison", "node_modules", "paquet-firefox-mv2", "paquet-chromium-mv3", "www", "public", "captures", "__pycache__", ".gradle", "build", "wrapper"}
-EXC_FILES = {"scanner_secrets.py", "sql-wasm.js", "package-lock.json", "gradlew", "gradlew.bat", "local.properties"}
+EXC_FILES = {"scanner_secrets.py", "sql-wasm.js", "argon2-wasm.js", "package-lock.json", "gradlew", "gradlew.bat", "local.properties"}
 fichiers = []
 for d, ds, fs in os.walk(RACINE):
     ds[:] = sorted(x for x in ds if x not in EXC_DIRS)

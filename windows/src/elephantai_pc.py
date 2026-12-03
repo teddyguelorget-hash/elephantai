@@ -31,7 +31,7 @@ from pathlib import Path
 NOM_CORTEX = "cortex.sqlite.gz.enc"
 NOM_MANIFESTE = "manifeste.json"
 MAGIC = (b"ELEAIM2", b"ELEAIM1")  # en-têtes de Cortex acceptés : v2 (écrit depuis la 4.0.0) et v1 (anciens fichiers)
-VERSION = "4.0.3"
+VERSION = "4.0.4"
 ID_SUR = re.compile(r"^[A-Za-z0-9._-]{1,120}$")
 MAX_CORPS = 8 * 1024 * 1024
 MAX_CORTEX = 700 * 1024 * 1024  # seule la route /api/importer peut recevoir un fichier Cortex (57 Mo aujourd'hui)
@@ -52,6 +52,16 @@ def est_vierge() -> bool:
 
 
 VIERGE = est_vierge()
+
+
+def conference_incluse() -> bool:
+    """4.0.4 : les binaires officiels n'embarquent pas le module expérimental de conférence (outils/edition_sans_conference.py).
+    Sans lui, les routes qui ne servent qu'à lui (/api/journal, /api/relais/*) répondent 404."""
+    return (racine_paquet() / "web" / "conference.js").exists()
+
+
+CONFERENCE = conference_incluse()
+ROUTES_CONFERENCE = ("/api/journal", "/api/relais/")
 
 
 def dossier_donnees() -> Path:
@@ -206,6 +216,8 @@ class Gestion(SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(b)
             return
+        if not CONFERENCE and self.path.startswith(ROUTES_CONFERENCE):
+            return self._json({"ok": False, "erreur": "module conférence absent de cette édition"}, 404)
         if self.path.startswith("/api/relais/reponse"):
             from urllib.parse import parse_qs, urlparse
             rid = (parse_qs(urlparse(self.path).query).get("id") or [""])[0]
@@ -223,6 +235,8 @@ class Gestion(SimpleHTTPRequestHandler):
         if n > (MAX_CORTEX if self.path == "/api/importer" else MAX_CORPS):
             return self.send_error(413)
         corps = self.rfile.read(n) if n else b""
+        if not CONFERENCE and self.path.startswith(ROUTES_CONFERENCE):
+            return self._json({"ok": False, "erreur": "module conférence absent de cette édition"}, 404)
         try:
             if self.path == "/api/arret":
                 threading.Timer(0.3, lambda: os._exit(0)).start()

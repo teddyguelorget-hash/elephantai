@@ -33,12 +33,16 @@ NOM_MANIFESTE = "manifeste.json"
 # Formats chiffrés (voir docs/ARCHITECTURE.md, « Format de Cortex ») :
 #   v1 (lecture seule, anciens fichiers) : "ELEAIM1" | sel 16 | nonce 12 | AES-256-GCM(données)          — KDF implicite PBKDF2-SHA256 600 000
 #   v2 (écrit depuis la 4.0.0)          : "ELEAIM2" | kdf 1 o | itérations u32 BE | sel 16 | nonce 12 | AES-256-GCM(données, AAD = les 40 octets d'en-tête)
-#   kdf 1 = PBKDF2-HMAC-SHA256. Un nouvel algorithme (ex. Argon2id) prendra un nouvel identifiant sans casser la lecture des anciens fichiers.
+#   kdf 1 = PBKDF2-HMAC-SHA256 (paramètres = itérations u32 BE). kdf 2 = Argon2id, RFC 9106 (4.0.4) : paramètres = t (1 o) | p (1 o) | mémoire Mio (u16 BE).
+#   L'appli écrit kdf 2 depuis la 4.0.4 ; ce module écrit kdf 1 par défaut (lisible partout) et kdf 2 sur demande (cryptography >= 44).
 #   Le même schéma sert aux correctifs de Cortex (type "D" : ELEAID1 / ELEAID2). Sel et nonce sont tirés au hasard À CHAQUE chiffrement.
 MAGIC = b"ELEAIM2"                        # en-tête écrit (v2)
 MAGIC_V1 = b"ELEAIM1"                     # en-tête historique, toujours lu
 ITERATIONS = 600_000
 KDF_PBKDF2_SHA256 = 1
+KDF_ARGON2ID = 2
+ARGON2 = {"t": 3, "p": 1, "m_mio": 64}                 # identique à web/app.js
+A2_BORNES = {"t": (2, 10), "p": (1, 4), "m_mio": (19, 1024)}
 ITERATIONS_MIN, ITERATIONS_MAX = 600_000, 10_000_000   # refus d'un en-tête affaibli ou démesuré
 TAILLE_ENTETE_V2 = 7 + 1 + 4 + 16 + 12
 
@@ -70,11 +74,19 @@ def phrase_env(var: str = "ELEPHANTAI_PHRASE") -> str:
 
 
 # ------------------------------------------------------------------ chiffrement
-def _cle(phrase: str, sel: bytes, iterations: int = ITERATIONS) -> bytes:
+def _cle(phrase: str, sel: bytes, iterations: int = ITERATIONS, argon2: dict | None = None) -> bytes:
+    secret = normaliser_phrase(phrase).encode("utf-8")
+    if argon2:
+        try:
+            from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
+        except ImportError as exc:  # cryptography < 44
+            raise ValueError("ce fichier utilise Argon2id (elephantAI 4.0.4+) : installe cryptography 44 ou plus "
+                             "(pip install -r requirements.txt)") from exc
+        return Argon2id(salt=sel, length=32, iterations=argon2["t"], lanes=argon2["p"],
+                        memory_cost=argon2["m_mio"] * 1024).derive(secret)
     from cryptography.hazmat.primitives import hashes
     from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
-    return PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=sel, iterations=iterations).derive(
-        normaliser_phrase(phrase).encode("utf-8"))
+    return PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=sel, iterations=iterations).derive(secret)
 
 
 def magic(type_: str = "M", version: int = 2) -> bytes:
@@ -93,22 +105,36 @@ def lire_entete(blob: bytes) -> dict:
     if version == b"2":
         if len(blob) < TAILLE_ENTETE_V2 + 16:
             raise ValueError("fichier elephantAI tronqué")
-        kdf, it = blob[7], int.from_bytes(blob[8:12], "big")
-        if kdf != KDF_PBKDF2_SHA256:
-            raise ValueError("format de clé inconnu : mets à jour elephantAI pour ouvrir ce fichier")
-        if not ITERATIONS_MIN <= it <= ITERATIONS_MAX:
-            raise ValueError("en-tête refusé (nombre d'itérations hors limites)")
-        return {"type": type_, "version": 2, "kdf": kdf, "iterations": it,
-                "sel": blob[12:28], "nonce": blob[28:40], "aad": blob[:TAILLE_ENTETE_V2], "debut": TAILLE_ENTETE_V2}
+        kdf = blob[7]
+        e = {"type": type_, "version": 2, "kdf": kdf, "iterations": None, "argon2": None,
+             "sel": blob[12:28], "nonce": blob[28:40], "aad": blob[:TAILLE_ENTETE_V2], "debut": TAILLE_ENTETE_V2}
+        if kdf == KDF_PBKDF2_SHA256:
+            e["iterations"] = int.from_bytes(blob[8:12], "big")
+            if not ITERATIONS_MIN <= e["iterations"] <= ITERATIONS_MAX:
+                raise ValueError("en-tête refusé (nombre d'itérations hors limites)")
+            return e
+        if kdf == KDF_ARGON2ID:
+            a = {"t": blob[8], "p": blob[9], "m_mio": int.from_bytes(blob[10:12], "big")}
+            if not all(A2_BORNES[k][0] <= a[k] <= A2_BORNES[k][1] for k in a):
+                raise ValueError("en-tête refusé (paramètres Argon2id hors limites)")
+            e["argon2"] = a
+            return e
+        raise ValueError("format de clé inconnu : mets à jour elephantAI pour ouvrir ce fichier")
     raise ValueError("format elephantAI plus récent que cette version : mets à jour elephantAI")
 
 
-def chiffrer(data: bytes, phrase: str, type_: str = "M") -> bytes:
-    """Format v2 : sel et nonce neufs à chaque appel ; l'en-tête complet est authentifié (AAD)."""
+def chiffrer(data: bytes, phrase: str, type_: str = "M", kdf: int = KDF_PBKDF2_SHA256) -> bytes:
+    """Format v2 : sel et nonce neufs à chaque appel ; l'en-tête complet est authentifié (AAD).
+    kdf=KDF_ARGON2ID (4.0.4) : Argon2id t=3, p=1, 64 Mio ; défaut PBKDF2 pour rester lisible par les versions ≤ 4.0.3."""
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     sel, n = secrets.token_bytes(16), secrets.token_bytes(12)
-    entete = magic(type_, 2) + bytes([KDF_PBKDF2_SHA256]) + ITERATIONS.to_bytes(4, "big") + sel + n
-    return entete + AESGCM(_cle(phrase, sel, ITERATIONS)).encrypt(n, data, entete)
+    if kdf == KDF_ARGON2ID:
+        params = bytes([ARGON2["t"], ARGON2["p"]]) + ARGON2["m_mio"].to_bytes(2, "big")
+        cle = _cle(phrase, sel, argon2=ARGON2)
+    else:
+        params, cle = ITERATIONS.to_bytes(4, "big"), None
+    entete = magic(type_, 2) + bytes([kdf]) + params + sel + n
+    return entete + AESGCM(cle or _cle(phrase, sel, ITERATIONS)).encrypt(n, data, entete)
 
 
 def dechiffrer(blob: bytes, phrase: str, type_: str | None = None) -> bytes:
@@ -118,7 +144,7 @@ def dechiffrer(blob: bytes, phrase: str, type_: str | None = None) -> bytes:
     if type_ and e["type"] != type_:
         raise ValueError("ce fichier n'est pas un Cortex elephantAI" if type_ == "M" else "ce fichier n'est pas un correctif de Cortex elephantAI")
     try:
-        data = AESGCM(_cle(phrase, e["sel"], e["iterations"])).decrypt(e["nonce"], blob[e["debut"]:], e["aad"])
+        data = AESGCM(_cle(phrase, e["sel"], e["iterations"] or ITERATIONS, e.get("argon2"))).decrypt(e["nonce"], blob[e["debut"]:], e["aad"])
     except Exception as exc:
         raise ValueError("phrase incorrecte ou fichier abîmé") from exc
     return gzip.decompress(data) if data[:2] == b"\x1f\x8b" else data

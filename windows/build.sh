@@ -13,6 +13,8 @@ rm -rf "$CACHE"; mkdir -p "$PACK/python" "$PACK/lib" "$PACK/web"
 python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$EAI_PYEMBED" "$PACK/python"
 PTH="$(ls "$PACK"/python/python3*._pth | head -1)"; printf 'python312.zip\n.\nLib\\site-packages\n..\\lib\nimport site\n' > "$PTH"
 cp "$ICI/src/elephantai_pc.py" "$PACK/lib/"; cp -a "$APP/web/." "$PACK/web/"; printf '{"edition":"vierge"}\n' > "$PACK/web/edition.json"
+# 4.0.4 : module expérimental « Conférence multi-IA » retiré du paquet par défaut (EAI_AVEC_CONFERENCE=1 pour le garder)
+[ "${EAI_AVEC_CONFERENCE:-0}" = 1 ] || python3 "$APP/outils/edition_sans_conference.py" "$PACK/web"
 printf '@echo off\r\nchcp 65001 >nul\r\ncd /d "%%~dp0"\r\n"python\\python.exe" "lib\\elephantai_pc.py" %%*\r\n' > "$PACK/elephantAI-v4.bat"
 # web/DEMO = base de démonstration FICTIVE à phrase publique (4.0.3) : seule exception admise
 if find "$PACK" -path "$PACK/web/DEMO" -prune -o \( -iname '*.key' -o -iname '*.enc' -o -iname '*cle-cortex*' -o -iname '*phrase*' \) -print | grep -q .; then echo "ERREUR : secret dans le paquet" >&2; exit 1; fi

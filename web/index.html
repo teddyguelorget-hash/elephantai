@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' data: blob: http://127.0.0.1:* http://localhost:* https://drive.usercontent.google.com https://*.googleusercontent.com; frame-src https://drive.google.com https://docs.google.com; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>elephantAI v4</title>
-<meta name="elephantai-app" content="4.0.3">
+<meta name="elephantai-app" content="4.0.4">
 <meta name="theme-color" content="#05070c">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
@@ -128,7 +128,7 @@
       <div id="cortexRepli" hidden>
         <p id="repliInfo" class="meta"></p>
         <p><button type="button" id="btnDejaCortex" class="secondaire" aria-expanded="false" aria-controls="blocCortex">J'ai déjà une sauvegarde Cortex</button></p>
-        <p class="meta" id="cortexExplication">(Une Cortex, c'est la sauvegarde chiffrée de ta base : tout ton historique d'IA réuni dans un seul fichier, <code>cortex.sqlite.gz.enc</code>, protégé par ta phrase de passe. Tu n'en as pas au début : tu crées ta base avec « Créer ma base », puis l'appli te fabrique ta Cortex quand tu touches « Exporter ma base chiffrée » dans Réglages. Elle sert à retrouver ta base sur un autre appareil ou après une réinstallation.)</p>
+        <p class="meta" id="cortexExplication">(Une Cortex, c'est ta base <b>chiffrée</b> dans un seul fichier, <code>cortex.sqlite.gz.enc</code>, protégé par ta phrase de passe. Tu n'en as pas au début : crée ta base avec « Créer ma base » ; plus tard, « Exporter ma base chiffrée » (Réglages) te fabrique ce fichier, pour changer d'appareil ou réinstaller.)</p>
       </div>
       <div id="blocCortex" role="region" aria-labelledby="titreOuvrirCortex">
       <h2 id="titreOuvrirCortex">Ouvrir Cortex</h2>
@@ -200,9 +200,13 @@
       <p class="meta" id="rDrive"></p>
       <p><button id="rSauver">Enregistrer les réglages</button> <span id="rOk" class="meta"></span></p>
       <h3>Fonctions facultatives</h3>
-      <label><input type="checkbox" id="rConference"> Conférence multi-IA (expérimental, désactivée par défaut : rien ne part sans ton clic, mais elle ouvre les sites des IA)</label>
+      <label id="rConfBloc"><input type="checkbox" id="rConference"> Conférence multi-IA (expérimental, désactivée par défaut : rien ne part sans ton clic, mais elle ouvre les sites des IA)</label>
+      <p id="rConfAbsente" class="meta" hidden>Conférence multi-IA : module expérimental absent de cette édition (il reste dans le code source, voir docs/EXPERIMENTAL.md).</p>
       <label><input type="checkbox" id="rHistorique"> Garder mes recherches récentes sur cet appareil (stockées <b>en clair</b> dans le navigateur ; sinon elles sont oubliées à la fermeture)</label>
       <p><button type="button" id="rEffacerHist" class="secondaire">Effacer mes recherches récentes</button></p>
+      <h3>Verrouillage automatique</h3>
+      <label>Refermer la base après <select id="rVerrou"><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 h</option><option value="0">jamais</option></select> sans activité</label>
+      <p class="meta">La base déchiffrée quitte alors la mémoire : il faudra retaper ta phrase. (Enregistré dès que tu changes la durée.)</p>
       <h3>Sauvegarde</h3>
       <p><button id="rExporter" class="secondaire">Exporter ma base chiffrée</button> <span id="rExpMsg" class="meta"></span></p>
       <p class="meta">Le fichier <code>cortex.sqlite.gz.enc</code> reste chiffré avec ta phrase : range-le où tu veux (Drive, clé USB, carte SD).</p>
@@ -255,6 +259,7 @@
 <script src="aide-questions.js"></script>
 <script src="aide.js"></script>
 <script src="sql-wasm.js"></script>
+<script src="argon2-wasm.js"></script>
 <script src="vierge.js"></script>
 <script src="sites.js"></script>
 <script src="pont.js"></script>

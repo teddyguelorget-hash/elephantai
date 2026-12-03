@@ -24,6 +24,7 @@ import json
 import sqlite3
 import sys
 import tempfile
+import contextlib
 from datetime import datetime
 from pathlib import Path
 
@@ -35,20 +36,41 @@ import eai2  # noqa: E402
 MAGIC_DELTA = eai2.magic("D", 2)   # en-tête écrit ; ELEAID1 (anciens correctifs) reste lisible
 
 
-def lire_cortex(chemin: Path, phrase: str):
-    """Renvoie ({(ia, conv_id): dernier_ordre}, version_connue) depuis la Cortex chiffrée."""
-    brut = eai2.dechiffrer(chemin.read_bytes(), phrase, "M")
-    with tempfile.NamedTemporaryFile(dir="/dev/shm" if Path("/dev/shm").is_dir() else None, suffix=".sqlite") as t:
+@contextlib.contextmanager
+def ouvrir_en_memoire(brut: bytes):
+    """4.0.4 : la base DÉCHIFFRÉE ne touche jamais le disque. Python ≥ 3.11 : sqlite3 deserialize (mémoire du processus) ;
+    sinon /dev/shm (mémoire vive) ; sinon REFUS (avant : repli silencieux sur le dossier temporaire, donc sur le disque)."""
+    con = sqlite3.connect(":memory:")
+    if hasattr(con, "deserialize"):
+        con.deserialize(brut)
+        try:
+            yield con
+        finally:
+            con.close()
+        return
+    con.close()
+    if not Path("/dev/shm").is_dir():
+        raise SystemExit("refus : ni sqlite3.deserialize (Python ≥ 3.11) ni /dev/shm : la base déchiffrée finirait sur le disque")
+    with tempfile.NamedTemporaryFile(dir="/dev/shm", suffix=".sqlite") as t:
         t.write(brut)
         t.flush()
         con = sqlite3.connect(f"file:{t.name}?mode=ro", uri=True)
+        try:
+            yield con
+        finally:
+            con.close()
+
+
+def lire_cortex(chemin: Path, phrase: str):
+    """Renvoie ({(ia, conv_id): dernier_ordre}, version_connue) depuis la Cortex chiffrée."""
+    brut = eai2.dechiffrer(chemin.read_bytes(), phrase, "M")
+    with ouvrir_en_memoire(brut) as con:
         d = {(ia, cid): (mo if mo is not None else -1) for ia, cid, mo in con.execute(
             "SELECT c.ia, c.conv_id, MAX(m.ordre) FROM conversations c LEFT JOIN messages m ON m.conv=c.id GROUP BY c.id")}
         try:
             fab = con.execute("SELECT valeur FROM info WHERE cle='fabrique_le'").fetchone()
         except sqlite3.Error:
             fab = None
-        con.close()
     return d, (fab[0] if fab else None)
 
 

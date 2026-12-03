@@ -178,7 +178,7 @@ pc.arreter();
 
 // ---------------------------------------------------------------- 6) MODULARITÉ / VERSION
 const cfg = (await import(WEB + "/config.js")).default ?? (await import("node:module").then((m) => m.createRequire(import.meta.url)(WEB + "/config.js")));
-const html = fs.readFileSync(WEB + "/index.html", "utf8"), scripts = [...html.matchAll(/<script src="([\w.-]+)\.js"><\/script>/g)].map((m) => m[1]).filter((x) => x !== "sql-wasm");
+const html = fs.readFileSync(WEB + "/index.html", "utf8"), scripts = [...html.matchAll(/<script src="([\w.-]+)\.js"><\/script>/g)].map((m) => m[1]).filter((x) => x !== "sql-wasm" && x !== "argon2-wasm"); // bibliothèques tierces
 ok("modularité : web/config.js liste les modules exactement dans l'ordre chargé par index.html", JSON.stringify(scripts) === JSON.stringify(cfg.modules), JSON.stringify([scripts, cfg.modules]));
 ok("modularité : chaque module est un petit fichier (< 40 Ko sauf app.js/sites.js/conference.js/vierge.js et le catalogue de questions de l'Aide, qui est du contenu)", cfg.modules.every((m) => ["app", "sites", "conference", "vierge", "config", "aide-questions"].includes(m) || fs.statSync(`${WEB}/${m}.js`).size < 40000));
 ok("version : une seule source (fichier VERSION) → config.js, index.html, build.gradle, serveur PC identiques", cfg.version === VERSION && html.includes(`content="${VERSION}"`) && /versionName "[^"]*"/.test(fs.readFileSync(R0 + "/android/source/android/app/build.gradle", "utf8")) && fs.readFileSync(R0 + "/android/source/android/app/build.gradle", "utf8").includes(`versionName "${VERSION}"`) && fs.readFileSync(R0 + "/windows/src/elephantai_pc.py", "utf8").includes(`"${VERSION}"`));

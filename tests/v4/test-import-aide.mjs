@@ -6,6 +6,7 @@ import fs from "node:fs"; import path from "node:path"; import os from "node:os"
 const require = createRequire(import.meta.url);
 const R = path.resolve(new URL("../..", import.meta.url).pathname), W = R + "/web", EX = R + "/tests/data/exports-exemples";
 const res = []; const ok = (n, c, d = "") => { res.push({ n, c: !!c }); console.log((c ? "OK  " : "KO  ") + n + (c ? "" : "  — " + String(d).slice(0, 300))); };
+globalThis.hashwasm = require(W + "/argon2-wasm.js"); // 4.0.4 : Argon2id (web/argon2-wasm.js, chargé par index.html avant app.js)
 const initSqlJs = require(W + "/sql-wasm.js"); const V = require(W + "/vierge.js"); const A = require(W + "/aide.js");
 const SQL = await initSqlJs({ wasmBinary: fs.readFileSync(W + "/sql-wasm.wasm") });
 const fichier = (nom) => ({ name: nom, arrayBuffer: async () => { const b = fs.readFileSync(EX + "/" + nom); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); } });
@@ -125,10 +126,10 @@ const cfg = require(W + "/config.js");
 ok("config : conférence multi-IA coupée par défaut", cfg.fonctions.conference === false);
 ok("réglages par défaut : aucune connexion, Google décoché", /const REG_DEF = \{ connexion: "sans", lien_manifeste: "", cortex: true, google: false, historique: false \}/.test(app)); // 4.0.3 : historique des recherches non persistant par défaut
 ok("index.html : bouton Aide présent dans la barre du haut (avant toute base)", /id="btnAide"/.test(fs.readFileSync(W + "/index.html", "utf8")));
-const html = fs.readFileSync(W + "/index.html", "utf8"); const scripts = [...html.matchAll(/<script src="([\w-]+)\.js"><\/script>/g)].map((m) => m[1]).filter((m) => m !== "sql-wasm");
+const html = fs.readFileSync(W + "/index.html", "utf8"); const scripts = [...html.matchAll(/<script src="([\w-]+)\.js"><\/script>/g)].map((m) => m[1]).filter((m) => m !== "sql-wasm" && m !== "argon2-wasm"); // bibliothèques tierces (sql.js, hash-wasm), hors liste des modules
 ok("index.html et config.modules : même ordre de modules", JSON.stringify(scripts) === JSON.stringify(cfg.modules), scripts.join(","));
 // ---------------------------------------------------------------- isolation v4 (aucun lien avec une ancienne version)
-const CODE_APPLI = [...fs.readdirSync(W).filter((f) => f.endsWith(".js") && f !== "sql-wasm.js").map((f) => "web/" + f), "web/index.html", "windows/src/elephantai_pc.py", "windows/src/lanceur.go", "mcp_pont.py", "lancer.sh",
+const CODE_APPLI = [...fs.readdirSync(W).filter((f) => f.endsWith(".js") && f !== "sql-wasm.js" && f !== "argon2-wasm.js").map((f) => "web/" + f), "web/index.html", "windows/src/elephantai_pc.py", "windows/src/lanceur.go", "mcp_pont.py", "lancer.sh",
   "android/source/android/app/build.gradle", "android/source/capacitor.config.json", "android/source/android/app/src/main/assets/capacitor.config.json", "android/source/android/app/src/main/res/values/strings.xml", "android/construire-apk.sh"];
 const toutCode = CODE_APPLI.filter((f) => fs.existsSync(R + "/" + f) || !f.includes("/assets/")).map((f) => [f, fs.readFileSync(R + "/" + f, "utf8")]);
 const ANCIENS = [/elephantai[-_.]?v[23]\b/i, /["'`]eai[23]-/, /ancien_v2/, /drive_v2/, /\/home\/box/, /elephantai-v2\/source/, /ELEPHANTAI_V[23]_PC/, /org\.elephantai\.v[23]\b/, /tedx/i, /"Index"/];

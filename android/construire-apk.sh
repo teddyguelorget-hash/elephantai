@@ -18,6 +18,8 @@ T="${TMPDIR:-/tmp}/eai-apk-$ED"
 rm -rf "$T"; mkdir -p "$T"
 ( cd "$ICI/source" && tar --exclude=node_modules --exclude=www --exclude='*/build' --exclude=.gradle --exclude='android/app/src/main/assets/public' -cf - . ) | tar -xf - -C "$T"
 mkdir -p "$T/www"; cp -a "$WEB/." "$T/www/"
+# 4.0.4 : module expérimental « Conférence multi-IA » retiré de l'APK par défaut (EAI_AVEC_CONFERENCE=1 pour le garder)
+[ "${EAI_AVEC_CONFERENCE:-0}" = 1 ] || python3 "$ICI/../outils/edition_sans_conference.py" "$T/www"
 echo "sdk.dir=$ANDROID_HOME" > "$T/android/local.properties"   # fichier local à ta machine, jamais copié dans le dépôt
 # v4 : une seule édition publique, VIERGE (aucune donnée incluse) ; identifiant org.elephantai.v4 (s'installe à côté d'une v3 sans la toucher)
 APPID="${EAI_APPID:-org.elephantai.v4}"; NOM="elephantAI v4"; VN="$(head -1 "$ICI/../VERSION")"
