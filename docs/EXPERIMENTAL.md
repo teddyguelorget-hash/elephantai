@@ -20,6 +20,10 @@ L'import d'exports officiels et le copier-coller ne posent pas ce problème : c'
 
 Rien ne part sans un clic de validation de l'utilisateur. Ce module n'est pas un engagement de compatibilité, ni une invitation à contourner les protections des sites.
 
+## Avant toute réactivation dans un binaire officiel
+- **Validation dans l'interface de l'extension elle-même** : aujourd'hui le drapeau `geste` (« ce clic vient de l'utilisateur ») est transmis par la page ; une page compromise pourrait le poser. La validation doit être faite dans une fenêtre de l'extension (popup), que la page ne peut pas piloter.
+- Relecture des conditions d'utilisation de chaque service ciblé, et avertissement affiché à chaque activation.
+
 ## Réseau
 
 L'appli elle-même n'ouvre aucune connexion vers les sites d'IA : les pages sont ouvertes dans le navigateur de l'utilisateur et l'extension agit sur la page déjà ouverte, après validation. L'adaptateur UIA (`web/uia-adapter.js`) ne fonctionne qu'en **mode local** (`http://127.0.0.1:PORT`) avec la CSP publiée : le mode « bot distant » (`https://…`) est bloqué par `connect-src`. Pour l'activer dans TA copie, ajoute l'origine exacte de ton bot à `connect-src` dans `web/index.html` et à l'inventaire de `tests/v4/test-securite.mjs`.

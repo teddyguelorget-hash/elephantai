@@ -22,6 +22,8 @@ Identifiants d'IA : `chatgpt`, `claude`, `gemini`, `grok`, `deepseek`, `mistral`
 { "mcpServers": { "elephantai": { "command": "python3", "args": ["/chemin/vers/mcp_pont.py"],
   "env": { "ELEPHANTAI_CORTEX": "/chemin/vers/cortex.sqlite.gz.enc", "ELEPHANTAI_PHRASE": "<ta phrase, saisie par toi>" } } } }
 ```
+⚠ **Ce que le client lit sort de chez toi** s'il est relié à un service en ligne : les extraits renvoyés par `search_cortex` ou `get_thread` partent chez le fournisseur de l'assistant (sauf modèle local). Lecture seule ne veut pas dire sans risque : ne branche le pont qu'à un assistant à qui tu confierais ces conversations.
+
 ⚠ La phrase est alors dans la configuration du client : protège ce fichier comme la phrase elle-même, ou n'utilise le pont que sur un appareil à toi.
 
 ## Stabilité
