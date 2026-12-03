@@ -13,7 +13,7 @@ Compléments ajoutés avant la publication des binaires (tag `v4.0.0`), après u
   permission Android INTERNET justifiée (import par lien Drive à la demande). Le mode « bot distant » de l'adaptateur UIA
   (module expérimental) est désormais bloqué par la CSP (voir `docs/EXPERIMENTAL.md`).
 - Serveur PC : la vérification « déjà lancé ? » n'accepte plus qu'une adresse `http://127.0.0.1:PORT/`.
-- `SECURITY.md` (signalement privé via GitHub Security Advisories), `licences/Apache-2.0.txt` (AndroidX), workflow de tests GitHub Actions.
+- `SECURITY.md` (signalement privé via GitHub Security Advisories), `licences/Apache-2.0.txt` (AndroidX), workflow de tests GitHub Actions prêt dans `outils/ci/github-actions-tests.yml` (à placer dans `.github/workflows/`).
 
 ## 4.0.0 — 3 décembre 2026 — PREMIÈRE BASE PUBLIQUE
 La v4 est la première version destinée à être publiée. Elle reprend la v3.0.1 (recherche locale, Cortex chiffrée, conférence multi-IA)

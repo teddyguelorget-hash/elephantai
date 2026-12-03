@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# À copier dans .github/workflows/tests.yml (ajout via l'interface GitHub : le jeton de publication n'a pas le droit « workflow »).
+# Tests sans navigateur (Node + Python) : importateur, chiffrement, aide, sécurité (inventaire réseau, CSP, permissions), scan de secrets.
+name: tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install cryptography
+      - run: node tests/v4/test-import-aide.mjs
+      - run: node tests/v4/test-securite.mjs
+      - run: python3 outils/scanner_secrets.py
