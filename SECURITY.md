@@ -25,7 +25,13 @@ Engagement : accusé de réception sous 7 jours, puis correctif ou explication. 
 - La fuite d'une phrase, d'une clé ou d'un contenu de conversation dans un journal, un fichier temporaire ou le stockage du navigateur.
 - L'intégrité des binaires publiés (signature de l'APK, `SHA256SUMS.txt`).
 
-## Hors périmètre
+## Données en clair, à savoir
+- **Exports d'origine** : ils sont en clair. L'appli ne les modifie pas et ne les supprime pas : range-les hors ligne.
+- **Android** : le sélecteur de fichiers copie les exports choisis dans le cache privé de l'appli le temps de l'import ; depuis la v4.0.3 ce cache est vidé à la fin de chaque import (et à chaque nouveau choix). L'appli est exclue de la sauvegarde automatique Android (`allowBackup=false`).
+- **Historique de recherche** : désactivé par défaut depuis la v4.0.3 ; s'il est activé (Réglages), il est gardé en clair sur l'appareil et peut être effacé.
+- **PC** : la base chiffrée vit dans le stockage du navigateur pour l'adresse `http://127.0.0.1:<port>` (8766 par défaut).
+
+
 
 - Les conditions d'utilisation des services d'IA tiers vis-à-vis du module **expérimental** « conférence multi-IA » (voir `docs/EXPERIMENTAL.md`).
 - Une phrase secrète faible choisie par l'utilisateur, ou un appareil déjà compromis. Détail : [`docs/MODELE-DE-MENACE.md`](docs/MODELE-DE-MENACE.md).

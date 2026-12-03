@@ -120,10 +120,11 @@ ok("export Android : base64 par morceaux identique au base64 standard (200 003 o
     a1: { id: "a1", parent: "u", children: [], message: { author: { role: "assistant" }, create_time: 1767000060, content: { parts: ["réponse abandonnée"] } } },
     a2: { id: "a2", parent: "u", children: [], message: { author: { role: "assistant" }, create_time: 1767000120, content: { parts: ["réponse affichée"] } } } };
   const arbre = V.analyser("conversations.json", JSON.stringify([{ id: "x", title: "t", mapping, current_node: "a2" }]));
-  ok("ChatGPT régénéré : seul le fil affiché (racine → current_node) est importé", JSON.stringify(arbre[0].msgs.map((m) => m.texte)) === JSON.stringify(["question", "réponse affichée"]), JSON.stringify(arbre[0].msgs.map((m) => m.texte)));
-  ok("ChatGPT régénéré : la branche abandonnée est comptée et signalée", arbre[0].branchesIgnorees === 1);
+  ok("ChatGPT régénéré : le fil principal est le fil affiché (racine → current_node)", JSON.stringify(arbre[0].msgs.map((m) => m.texte)) === JSON.stringify(["question", "réponse affichée"]), JSON.stringify(arbre[0].msgs.map((m) => m.texte)));
+  ok("ChatGPT régénéré : la branche alternative n'est PAS perdue (gardée à part, « ↳ branches alternatives »)", arbre.length === 2 && arbre[1].conv_id === "x#branches" && arbre[1].msgs.map((m) => m.texte).join() === "réponse abandonnée" && /branches alternatives/.test(arbre[1].titre));
   const l = await lire([fic("conversations.json", JSON.stringify([{ id: "x", title: "t", mapping, current_node: "a2" }]))]);
-  ok("ChatGPT régénéré : le journal d'import dit « 1 message(s) de branches abandonnées »", /1 message\(s\) de branches abandonnées/.test(l.l), l.l);
+  ok("ChatGPT régénéré : le journal d'import le dit (« 1 message(s) de branches alternatives gardé(s) à part »)", /1 message\(s\) de branches alternatives/.test(l.l) && /1 conversation\(s\) reconnue/.test(l.l), l.l);
+  { const bb = V.baseNeuve(SQL); V.ajouter(bb, l.c, () => {}); ok("ChatGPT régénéré : en base, 3 messages sur 2 conversations (rien perdu, fil principal propre)", bb.exec("SELECT count(*) FROM messages")[0].values[0][0] === 3 && bb.exec("SELECT count(*) FROM conversations")[0].values[0][0] === 2); }
   const sansCourant = V.analyser("conversations.json", JSON.stringify([{ id: "x", title: "t", mapping }]));
   ok("ChatGPT sans current_node : ancien comportement gardé (3 messages, rien perdu)", sansCourant[0].msgs.length === 3);
   // 9c. ordre quand un message n'a pas de date
@@ -142,7 +143,16 @@ ok("export Android : base64 par morceaux identique au base64 standard (200 003 o
     return new Uint8Array(Buffer.concat([...parts, cd, e])); };
   const z = zipStocke([["conversations.json", JSON.stringify([{ id: "x", title: "t", mapping, current_node: "a2" }])], ["chat.html", "<html><body><p>Moi : question</p><p>ChatGPT : réponse affichée</p></body></html>"], ["user.json", JSON.stringify({ id: "u", email: "fictif@example.invalid" })]]);
   const lz = await lire([fic("export-chatgpt.zip", z)]);
-  ok("zip ChatGPT : chat.html et user.json ignorés → 1 seule conversation (4.0.2 : conversation parasite en double)", lz.c.length === 1 && /2 fichier\(s\) annexe\(s\) ignoré\(s\)/.test(lz.l), lz.c.length + " " + lz.l);
+  ok("zip ChatGPT : chat.html et user.json ignorés → pas de conversation parasite (4.0.2 : doublon)", lz.c.filter((c) => !c.estBranches).length === 1 && /2 fichier\(s\) annexe\(s\) ignoré\(s\)/.test(lz.l), lz.c.length + " " + lz.l);
+}
+// ---------------------------------------------------------------- fidélité : un export anonymisé garde les mêmes comptes
+{ const EX = R + "/tests/data/exports-exemples"; const comptes = (c) => c.map((x) => `${x.ia}:${x.conv_id}:${x.msgs.length}:${x.msgs.map((m) => m.role + m.texte.length).join(",")}`).join("|");
+  for (const f of ["chatgpt-conversations.json", "claude-conversations.json", "deepseek-conversations.json", "grok-format-messages.json"]) {
+    const brut = fs.readFileSync(EX + "/" + f, "utf8"), anon = execFileSync("python3", [R + "/outils/anonymiser_export.py", EX + "/" + f], { encoding: "utf8" });
+    const a = await lire([fic(f, brut)]), b = await lire([fic(f, anon)]);
+    ok(`anonymiser_export : ${f} → mêmes conversations, messages, rôles et longueurs ; aucun texte d'origine`, a.c.length > 0 && comptes(a.c) === comptes(b.c)
+      && !b.c.some((x) => x.msgs.some((m) => m.texte.trim() && a.c.some((y) => y.msgs.some((n) => n.texte === m.texte && /[a-wyzA-WYZ]/.test(m.texte))))), comptes(a.c).slice(0, 200) + " ≠ " + comptes(b.c).slice(0, 200));
+  }
 }
 } catch (x) { ok("exécution sans exception", false, x.stack); }
 const n = res.filter((x) => x.c).length; console.log(`\ntest-v403 : ${n}/${res.length} réussis, ${res.length - n} échoué(s)`);

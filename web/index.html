@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="conference.css">
 </head>
-<body>
+<body class="sans-base zen grand moyen">
 <header id="entete">
 <div class="entete-in">
   <div class="topbar">
@@ -34,6 +34,8 @@
     <p>Ta mémoire de toutes tes IA, chez toi, chiffrée</p>
     <p id="etatDetail" class="detail"></p>
   </div>
+  <div id="progression" class="progression" hidden role="progressbar" aria-label="Travail en cours" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+  <p id="progTexte" class="meta prog-texte" hidden aria-live="polite"></p>
   <form id="barre" autocomplete="off">
     <div class="champ">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
@@ -68,7 +70,7 @@
         <button type="button" class="chip" data-per="30">30 j</button>
         <button type="button" class="chip" data-per="365">1 an</button>
         <button type="button" class="chip on" data-per="0">tout</button></div></fieldset>
-      <fieldset><legend>Statut</legend>
+      <fieldset id="fsStatut" hidden><legend>Statut</legend>
         <label><input type="checkbox" class="fSt" value="verifie" checked> vérifié</label>
         <label><input type="checkbox" class="fSt" value="intuition" checked> intuition</label>
         <label><input type="checkbox" class="fSt" value="a_verifier" checked> à vérifier</label>
@@ -83,7 +85,7 @@
         <label><input type="radio" name="fTri" value="ancien"> plus ancien</label></fieldset>
     </div>
   </div>
-  <div class="bloc">
+  <div class="bloc" id="blocVues">
     <div class="label-sec">Vues</div>
     <nav id="onglets" class="rang">
       <button data-v="recherche" class="chip nav actif">Recherche</button>
@@ -113,9 +115,11 @@
   <section id="v-ouvrir" class="vue">
     <div class="carte">
       <h2>Bienvenue</h2>
+      <!-- v4.0.3 : visite guidée de premier lancement — c'est l'éléphant qui parle ; on peut la passer et la revoir depuis l'Aide -->
+      <div id="tuto" class="bulle" role="region" aria-label="Visite guidée" aria-live="polite" hidden></div>
       <div id="premierPas" class="premier-pas">
         <p>Ta base est vide au départ. Pour la remplir : <b>1.</b> demande l'export de tes IA, <b>2.</b> dépose les fichiers reçus (ou colle une conversation), <b>3.</b> cherche.</p>
-        <p class="import-actions"><button type="button" id="btnVierge">Créer ou compléter ma base</button>
+        <p class="import-actions"><button type="button" id="btnVierge" class="primaire">Créer ou compléter ma base</button>
           <button type="button" id="btnGuide" class="secondaire">Guide d'import (Takeout, ChatGPT…)</button>
           <button type="button" id="btnAide2" class="secondaire">Aide</button></p>
         <p class="meta">Pas encore d'export sous la main ? <button type="button" id="btnDemo" class="lien">Essayer avec une base de démonstration (conversations inventées)</button> — elle s'ouvre en mémoire seulement : rien n'est enregistré.</p>
@@ -124,7 +128,7 @@
       <div id="cortexRepli" hidden>
         <p id="repliInfo" class="meta"></p>
         <p><button type="button" id="btnDejaCortex" class="secondaire" aria-expanded="false" aria-controls="blocCortex">J'ai déjà une sauvegarde Cortex</button></p>
-        <p class="meta" id="cortexExplication">(Une Cortex, c'est la sauvegarde chiffrée de ta base : tout ton historique d'IA réuni dans un seul fichier, <code>cortex.sqlite.gz.enc</code>, protégé par ta phrase de passe. Tu n'en as pas au début : tu crées ta base avec « Créer ou compléter ma base », puis l'appli te fabrique ta Cortex quand tu touches « Exporter ma base chiffrée » dans Réglages. Elle sert à retrouver ta base sur un autre appareil ou après une réinstallation.)</p>
+        <p class="meta" id="cortexExplication">(Une Cortex, c'est la sauvegarde chiffrée de ta base : tout ton historique d'IA réuni dans un seul fichier, <code>cortex.sqlite.gz.enc</code>, protégé par ta phrase de passe. Tu n'en as pas au début : tu crées ta base avec « Créer ma base », puis l'appli te fabrique ta Cortex quand tu touches « Exporter ma base chiffrée » dans Réglages. Elle sert à retrouver ta base sur un autre appareil ou après une réinstallation.)</p>
       </div>
       <div id="blocCortex" role="region" aria-labelledby="titreOuvrirCortex">
       <h2 id="titreOuvrirCortex">Ouvrir Cortex</h2>
@@ -226,6 +230,7 @@
         <p class="meta">Les conversations déjà présentes sont reconnues et ignorées : aucun doublon. <button type="button" class="lien" id="vNouvelle">Créer plutôt une nouvelle base (remplace l'actuelle)</button></p>
       </div>
       <h3>2. Ajoute tes exports</h3>
+      <p class="avert" id="vClair"><b>Tes exports d'origine sont en clair</b> (lisibles par qui a le fichier). Garde-les comme filet de sécurité, de préférence <b>hors ligne</b> (clé USB), pas dans un dossier partagé ni synchronisé. Ici, l'appli les lit et les range chiffrés.</p>
       <div id="vZone" class="zone">Glisse ici tes exports (.zip, .json, .html, .csv, .txt, .md) — Google Takeout, ChatGPT, Claude, Grok, DeepSeek, Copilot, Perplexity, Le Chat…<br>
         <button type="button" id="vChoisirNatif" class="secondaire">Choisir depuis Drive / Fichiers</button> ou <input type="file" id="vFichiers" multiple accept=".zip,.json,.jsonl,.html,.htm,.csv,.txt,.md,application/zip,application/json,text/*"></div>
       <h3>… et/ou colle une conversation</h3>
@@ -242,7 +247,7 @@
     </div>
   </section>
   <section id="v-guide" class="vue" hidden><div id="guideContenu"></div></section>
-  <section id="v-aide" class="vue" hidden><div id="aideSmart"></div><details class="carte"><summary><b>Mode d'emploi complet</b></summary><div id="aide"></div></details></section>
+  <section id="v-aide" class="vue" hidden><p class="import-actions"><button type="button" id="btnTuto" class="secondaire">🐘 Revoir la visite guidée</button></p><div id="aideSmart"></div><details class="carte"><summary><b>Mode d'emploi complet</b></summary><div id="aide"></div></details></section>
 </main>
 <div id="toast" hidden></div>
 <script src="config.js"></script>

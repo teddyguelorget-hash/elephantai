@@ -154,7 +154,7 @@ async function verifierMajAndroid() {
 async function garderCortex(buf, man) {
   const ancien = await idbGet("cortex");
   if (ancien) { await idbPut("cortex-precedent", ancien); await idbPut("manifeste-precedent", await idbGet("manifeste")); }
-  await idbPut("cortex", buf);
+  await idbPut("cortex", buf); aUneBaseAppareil = true;
   await idbPut("manifeste", man || { version: "import-" + jourParis(), sha256: await sha256hex(buf), importe_le: new Date().toISOString() });
 }
 async function obtenirBlob() {
@@ -194,6 +194,7 @@ async function demarrer() {
   const blob = PC ? (PC.cortex_local ? true : null) : await obtenirBlob();
   // une base existe : Cortex importée (Android/PC) OU base fabriquée à partir des exports (« vierge », gardée dans le navigateur, y compris sur PC)
   const aUneBase = !!blob || (base === "vierge" && !!(await idbGet("vierge")));
+  aUneBaseAppareil = aUneBase || !!(await idbGet("vierge")) || (!PC && !!(await idbGet("cortex")));
   if (db) return; // v4.0.3 : la démo (ou une base) a été ouverte pendant le chargement : ne pas écraser l'écran ni l'état
   if (editionVierge && !aUneBase) info = "Aucune base sur cet appareil pour l'instant : c'est normal au premier lancement. Touche « Créer ou compléter ma base » (le bouton « ? » explique tout, même sans connexion).";
   $("#ouvrirInfo").textContent = info + (man && man.fabrique_le ? ` Fabriquée le ${dateFr(man.fabrique_le)}.` : "");
@@ -203,6 +204,7 @@ async function demarrer() {
   $("#etat").textContent = blob ? "Cortex verrouillée : entre ta phrase." : "Pas encore de Cortex sur cet appareil.";
   chips(); montrer(Conference.mode() === "conference" ? "conference" : "ouvrir");
   if (blob) $("#phrase").focus({ preventScroll: true });
+  if (!aUneBaseAppareil && !localStorage.getItem("eai4-tuto")) afficherTuto(0); // 1er lancement : l'éléphant se présente
 }
 
 // v4.0.2 : sans base sur l'appareil, le bloc « Ouvrir Cortex » est replié derrière « J'ai déjà une sauvegarde Cortex »
@@ -241,6 +243,10 @@ $("#btnDejaCortex").addEventListener("click", () => {
 
 async function ouvrir(phrase) {
   $("#ouvrirErreur").textContent = ""; $("#etat").textContent = "Déchiffrement… (10 à 30 s la première fois)";
+  progression(null, "Je déchiffre ta base… (10 à 30 s la première fois)");
+  try { await ouvrirSansProgression(phrase); } finally { finProgression(); }
+}
+async function ouvrirSansProgression(phrase) {
   const fin = Ameliorations.chrono("ouverture-cortex");
   const buf = await obtenirBlob();
   if (!buf) throw new Error("Aucune Cortex à ouvrir sur cet appareil.");
@@ -261,6 +267,9 @@ async function ouvrir(phrase) {
 
 function apresOuverture() {
   const nb = q1("SELECT valeur v FROM info WHERE cle='nb_messages'"), fab = q1("SELECT valeur v FROM info WHERE cle='fabrique_le'");
+  // v4.0.3 : le filtre « Statut » et la vue « Médias » ne s'affichent que si la base en contient (sinon : options vides, retirées)
+  try { $("#fsStatut").hidden = !q1("SELECT 1 v FROM messages WHERE statut IS NOT NULL LIMIT 1"); } catch (e) { $("#fsStatut").hidden = true; }
+  try { $('#onglets [data-v="medias"]').hidden = !q1("SELECT 1 v FROM medias LIMIT 1"); } catch (e) { $('#onglets [data-v="medias"]').hidden = true; }
   $("#etat").textContent = enDemo ? "Démo fictive ouverte (rien n'est enregistré)" : base === "vierge" ? "Base vierge ouverte" : "Cortex ouvert";
   $("#etatDetail").textContent = `${Number(nb ? nb.v : 0).toLocaleString("fr-FR")} messages · ${IAS.length} sources${fab ? " · " + dateFr(fab.v) : ""}`;
   $("#btnVerrou").hidden = false; aCherche = false;
@@ -344,7 +353,7 @@ function chercher(q) {
   montrer("recherche");
 }
 function carteResultat(x, q) {
-  return `<div class="res"><div class="t"><span class="badge">${esc(iaLabel(x.ia))}</span> ${esc(dateFr(x.ts_paris))} · ${esc(x.auteur || x.role)}
+  return `<div class="res"><div class="t"><span class="badge" data-ia="${esc(x.ia)}">${esc(iaLabel(x.ia))}</span> ${esc(dateFr(x.ts_paris))} · ${esc(x.auteur || x.role)}
     ${x.statut ? `· <i>${esc(x.statut)}</i>` : ""}</div><div><b>${esc(x.titre || "")}</b></div>
     <div class="texte">${extrait(x.raw_text, q)}</div>
     <div class="actions"><button class="petit" data-fil="${x.conv}" data-cible="${x.id}">Ouvrir le fil</button>
@@ -391,7 +400,7 @@ function ouvrirFil(conv, cible = null, page = null) {
   const pages = Math.ceil(c.nb_messages / TAILLE);
   const nav = pages > 1 ? `<div class="ligne">${page > 0 ? `<button class="petit" data-filpage="${conv}:${page - 1}">◀ messages précédents</button>` : ""}<span class="meta">page ${page + 1}/${pages}</span>${page < pages - 1 ? `<button class="petit" data-filpage="${conv}:${page + 1}">messages suivants ▶</button>` : ""}</div>` : "";
   $("#fil").innerHTML = `<div class="carte"><button class="petit" id="filRetour">◀ retour</button>
-    <h3>${esc(c.titre || c.conv_id)}</h3><div class="meta"><span class="badge">${esc(iaLabel(c.ia))}</span> ${c.nb_messages} messages · du ${esc(dateFr(c.date_debut))} au ${esc(dateFr(c.date_fin))}
+    <h3>${esc(c.titre || c.conv_id)}</h3><div class="meta"><span class="badge" data-ia="${esc(c.ia)}">${esc(iaLabel(c.ia))}</span> ${c.nb_messages} messages · du ${esc(dateFr(c.date_debut))} au ${esc(dateFr(c.date_fin))}
     · horodatage : ${esc(c.statut_horodatage || "?")} · collecteur : ${esc(c.collecteur || "?")}</div>
     <div class="actions">${c.url ? `<button class="petit" data-url="${esc(c.url)}">Ouvrir chez l'IA</button>` : ""}<button class="petit" data-ctxconv="${conv}">Copier tout le fil</button></div></div>${nav}` +
     msgs.map((m) => {
@@ -443,7 +452,7 @@ function vueJour(j) {
   $("#jAutres").innerHTML = autres.length ? "Ce même jour, les autres années : " + autres.map((a) => `<button class="lien" data-jour="${a.an}${j.slice(4)}">${a.an} (${a.n})</button>`).join(" ") : "";
   const parConv = new Map(); rows.forEach((r) => { if (!parConv.has(r.conv)) parConv.set(r.conv, []); parConv.get(r.conv).push(r); });
   $("#jRes").innerHTML = `<p class="meta">${rows.length} message(s) le ${esc(new Date(j + "T12:00:00").toLocaleDateString("fr-FR", { dateStyle: "full" }))}, dans ${parConv.size} conversation(s).</p>` +
-    [...parConv.values()].map((ms) => `<div class="res"><div class="t"><span class="badge">${esc(iaLabel(ms[0].ia))}</span> <b>${esc(ms[0].titre || "")}</b> · ${ms.length} message(s)</div>` +
+    [...parConv.values()].map((ms) => `<div class="res"><div class="t"><span class="badge" data-ia="${esc(ms[0].ia)}">${esc(iaLabel(ms[0].ia))}</span> <b>${esc(ms[0].titre || "")}</b> · ${ms.length} message(s)</div>` +
       ms.slice(0, 4).map((m) => `<div class="msg ${m.role === "user" ? "user" : ""}"><div class="qui">${esc(m.auteur || m.role)} · ${esc(dateFr(m.ts_paris))}</div><div class="texte">${esc(m.raw_text.slice(0, 500))}${m.raw_text.length > 500 ? "…" : ""}</div></div>`).join("") +
       `<div class="actions"><button class="petit" data-fil="${ms[0].conv}" data-cible="${ms[0].id}">Ouvrir le fil</button><button class="petit" data-ctx="${ms[0].id}">Copier le contexte</button></div></div>`).join("");
 }
@@ -519,6 +528,10 @@ function montrer(v, majOnglet = true) {
   document.body.classList.toggle("cortex-ouvert", !!db);
   // v4.0.3 : tant qu'aucune base n'est ouverte, on cache la barre de recherche, les filtres et les vues sans objet (premier lancement épuré)
   document.body.classList.toggle("sans-base", !db && !conferenceActive());
+  // v4.0.3 : « mode Zen » — aucune base sur l'appareil : l'éléphant, sa bulle, « Créer ma base » et des liens discrets, rien d'autre
+  const zen = !db && !aUneBaseAppareil && v === "ouvrir" && !conferenceActive();
+  document.body.classList.toggle("zen", zen);
+  $("#btnVierge").textContent = zen ? "Créer ma base" : "Créer ou compléter ma base";
   if (!db) $("#etatDetail").textContent = "";
   logoLire(grand);
 }
@@ -535,6 +548,55 @@ function onglet(v) {
 }
 
 function ouvrirAide() { if (!ouvrirAide._f) { ouvrirAide._f = true; ElephantAide.rendre($("#aideSmart")); } $("#aide").innerHTML = AIDE; setTimeout(() => { const q = $("#aideQ"); if (q) q.focus({ preventScroll: true }); }, 50); }
+// ------------------------------------------------------------------ v4.0.3 : visite guidée (c'est l'éléphant qui parle)
+// Un message court par écran. On peut la passer (« Passer ») et la revoir (Aide › « Revoir la visite guidée »).
+// Honnête : l'appli ne se connecte à aucun compte ; les liens ouvrent les pages OFFICIELLES d'export dans le navigateur, sur ton clic.
+let aUneBaseAppareil = false, etapeTuto = 0;
+const LIENS_EXPORT = [["Google Takeout (Gemini)", "https://takeout.google.com/"], ["ChatGPT", "https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data"],
+  ["Claude", "https://support.claude.com/en/articles/9450526-export-your-claude-data"]];
+const TUTO = [
+  { dit: ["Salut, moi c'est l'éléphant !", "Ma trompe rassemble et fouille les conversations que tu me confies : tes exports de ChatGPT, Claude, Gemini, Grok, Le Chat… ou un simple copier-coller."] },
+  { dit: ["Ton historique finit par s'effacer ou se perdre ?", "Moi, je n'oublie rien de ce que tu me donnes. Je garde tout, chiffré, chez toi. Pas de compte, pas de serveur."] },
+  { android: true, dit: ["Android t'a prévenu en m'installant ?", "C'est normal : je ne viens pas du Play Store, alors Play Protect vérifie et te prévient. Tu as bien fait d'« installer quand même »."], liens: [["Comment vérifier que c'est bien moi", "aide:inst-inconnue"]] },
+  { dit: ["D'abord, demande tes exports.", "Chaque IA te donne tes conversations dans un fichier. C'est toi qui le demandes, connecté à ton compte : moi, je ne me connecte nulle part."],
+    liens: [...LIENS_EXPORT.map(([t, u]) => [t + " ↗", "url:" + u]), ["Guide pour toutes les IA", "guide"]] },
+  { dit: ["Garde tes exports d'origine de côté.", "Sur une clé USB, hors ligne : ils sont en clair. C'est ton filet de sécurité. Moi, je suis ton coffre-fort chiffré de tous les jours."] },
+  { dit: ["Tu as un bot ou un assistant ?", "Il peut t'aider à demander et ranger tes exports. Sur ordinateur, il peut même chercher dans ma mémoire, en lecture seule, si tu le branches toi-même. Ce qu'il lit part alors chez son fournisseur, sauf modèle local. Sur téléphone, pas encore."], liens: [["Ce qu'un assistant peut faire", "aide:assistant-ia"]] },
+  { dit: ["On y va ?", "Choisis par où commencer. Je reste là, juste en dessous."], liens: [["Créer ma base", "creer"], ["J'ai une sauvegarde Cortex", "sauvegarde"], ["Importer mes exports", "creer"], ["Essayer la démo", "demo"]] },
+];
+// l'écran Play Protect ne concerne que l'APK Android
+if (!(window.Capacitor && typeof Capacitor.getPlatform === "function" && Capacitor.getPlatform() === "android")) TUTO.splice(TUTO.findIndex((t) => t.android), 1);
+function afficherTuto(i) {
+  etapeTuto = Math.max(0, Math.min(TUTO.length - 1, i)); const t = TUTO[etapeTuto], el = $("#tuto"), fin = etapeTuto === TUTO.length - 1;
+  el.innerHTML = `<div class="qui">🐘 L'éléphant · ${etapeTuto + 1}/${TUTO.length}</div>` + t.dit.map((x) => `<p class="dit">${esc(x)}</p>`).join("") +
+    (t.liens ? `<div class="liens">${t.liens.map(([txt, act]) => `<button type="button" class="${act === "creer" && txt === "Créer ma base" ? "primaire" : "secondaire"}" data-tuto="${esc(act)}">${esc(txt)}</button>`).join("")}</div>` : "") +
+    `<div class="nav"><button type="button" class="passer" data-tuto="passer">${fin ? "Fermer" : "Passer"}</button><span class="points" aria-hidden="true">${TUTO.map((_, k) => `<i class="${k === etapeTuto ? "on" : ""}"></i>`).join("")}</span>` +
+    (etapeTuto > 0 ? `<button type="button" class="secondaire" data-tuto="prec">Précédent</button>` : "") + (fin ? "" : `<button type="button" class="primaire" data-tuto="suiv">Suivant</button>`) + `</div>`;
+  el.hidden = false;
+}
+function fermerTuto() { $("#tuto").hidden = true; localStorage.setItem("eai4-tuto", "vu"); }
+function actionTuto(a) {
+  if (a === "suiv") return afficherTuto(etapeTuto + 1);
+  if (a === "prec") return afficherTuto(etapeTuto - 1);
+  if (a === "passer") return fermerTuto();
+  if (a.startsWith("url:")) return ouvrirExterne(a.slice(4));
+  if (a.startsWith("aide:")) { onglet("aide"); return setTimeout(() => { const x = (typeof EAI_AIDE_QR !== "undefined" ? EAI_AIDE_QR : []).find((f) => f.id === a.slice(5)), q = $("#aideQ");
+    if (x && q) { q.value = x.q; q.form.requestSubmit(); setTimeout(() => { const f = document.querySelector(`[data-aide-id="${a.slice(5)}"]`); if (f) { f.open = true; f.scrollIntoView({ block: "center" }); } }, 100); } }, 150); }
+  fermerTuto();
+  if (a === "guide") return onglet("guide");
+  if (a === "creer") return ouvrirImport();
+  if (a === "demo") return ouvrirDemo();
+  if (a === "sauvegarde") { const x = $("#btnDejaCortex"); if (x.getAttribute("aria-expanded") !== "true") x.click(); return x.scrollIntoView({ block: "center" }); }
+}
+// ------------------------------------------------------------------ v4.0.3 : progression visible (barre + halo qui pulse autour de l'éléphant)
+function progression(frac, texte) {
+  const p = $("#progression"), t = $("#progTexte"); document.body.classList.add("travail");
+  p.hidden = false; p.classList.toggle("indetermine", frac == null);
+  if (frac != null) { p.querySelector("i").style.width = Math.round(frac * 100) + "%"; p.setAttribute("aria-valuenow", String(Math.round(frac * 100))); } else p.removeAttribute("aria-valuenow");
+  if (texte) { t.textContent = texte; t.hidden = false; }
+}
+function finProgression() { document.body.classList.remove("travail"); $("#progression").hidden = true; $("#progTexte").hidden = true; $("#progression i").style.width = "0"; }
+
 const AIDE = `<h2>elephantAI v4 — mode d'emploi</h2>
 <p><b>Ce que c'est :</b> ta mémoire de toutes tes IA (ChatGPT, Gemini, Claude, Grok, Le Chat, Perplexity, Copilot, DeepSeek…) dans un seul fichier chiffré, <code>cortex.sqlite.gz.enc</code>, sur ton appareil. Sans IA, sans abonnement, sans serveur, sans compte.</p>
 <h3>Remplir</h3><p>« Guide d'import » : comment demander l'export officiel de chaque IA. « Créer ou compléter ma base » : dépose les fichiers reçus (.zip, .json, .html, .csv, .txt, .md) ou colle une conversation. On peut en rajouter à tout moment, sans doublon.</p>
@@ -546,13 +608,19 @@ const AIDE = `<h2>elephantAI v4 — mode d'emploi</h2>
 <h3>Par IA · Ce jour-là</h3><p>L'historique complet de chaque IA ; tout ce qui s'est dit un jour donné, toutes IA confondues.</p>
 <h3>Sauvegarde : ta Cortex</h3><p>Une Cortex, c'est la <b>sauvegarde chiffrée de ta base</b> : tout ton historique d'IA réuni dans un seul fichier, <code>cortex.sqlite.gz.enc</code>, protégé par ta phrase de passe. Tu n'en as pas au début : tu crées ta base avec « Créer ou compléter ma base », puis l'appli te fabrique ta Cortex quand tu touches « Exporter ma base chiffrée » dans Réglages. Elle sert à retrouver ta base sur un autre appareil ou après une réinstallation.</p><p>Réglages → « Exporter ma base chiffrée » : range le fichier où tu veux (Drive, clé USB, carte SD). Pour le rouvrir ailleurs : sur l'accueil, touche « J'ai déjà une sauvegarde Cortex », puis « Choisir depuis Drive / Fichiers », puis ta phrase.</p>
 <h3>Conférence multi-IA (expérimental)</h3><p>Module expérimental, coupé par défaut (Réglages → Fonctions facultatives), proposé pour interpeller les développeurs de modèles de langage. Tu coches des IA, écris une question, et valides chaque envoi : rien ne part sans ton clic. Vérifie les conditions d'utilisation de chaque service avant d'activer. Sans extension : copier-coller assisté.</p>
-<h3>Responsabilité</h3><p>Chaque utilisateur reste responsable de son usage et du respect des conditions de chaque service d'IA. L'appli n'automatise aucun site et ne contourne aucune protection.</p>
+<h3>Installer sur Android (APK) et Play Protect</h3><ol><li>Copie <code>elephantAI-v4.x.x-release.apk</code> sur le téléphone (câble, clé USB, Drive…) et touche-le dans l'appli Fichiers.</li>
+<li>Android demande d'autoriser « Installer des applis inconnues » pour l'appli qui ouvre le fichier (Fichiers, Drive…) : autorise-la, tu pourras la retirer après.</li>
+<li><b>Play Protect</b> peut proposer d'analyser l'appli ou afficher « Appli non reconnue / bloquée » : c'est normal pour une appli qui ne vient pas du Play Store. Laisse l'analyse se faire si elle est proposée, puis « Plus de détails » → « Installer quand même ».</li>
+<li>Pour vérifier que c'est le vrai fichier : compare son empreinte SHA-256 avec celle du README, ou <code>apksigner verify --print-certs</code> (certificat CN=Teddy Guelorget).</li>
+<li>Mise à jour : installe la nouvelle version <b>par-dessus</b> (même signature) ; ta base est gardée. Exporte-la quand même avant, par prudence.</li></ol>
+<h3>Responsabilité</h3><p>Chaque utilisateur reste responsable de son usage et du respect des conditions de chaque service d'IA. Hors module conférence (expérimental, coupé par défaut), l'appli n'automatise aucun site et ne contourne aucune protection.</p>
 <p class="meta">elephantAI ${VERSION_APPLI} · aucune API payante · aucune connexion par défaut · heures en heure de Paris · licence AGPL-3.0 (ou licence commerciale).</p>`;
 
 // ------------------------------------------------------------------ événements
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("button, .conv, .iacarte, .sugg div"); if (!b) return;
   const d = b.dataset;
+  if (d.tuto) return actionTuto(d.tuto);
   if (b.closest("#onglets")) return onglet(d.v);
   if (d.fil) return ouvrirFil(+d.fil, d.cible ? +d.cible : null);
   if (d.filpage) { const [c, p] = d.filpage.split(":"); return ouvrirFil(+c, null, +p); }
@@ -589,6 +657,7 @@ document.addEventListener("click", async (e) => {
     case "rExporter": return exporterBase();
     case "rEffacerHist": histMemoire = []; localStorage.removeItem("eai4-hist"); chips(); return toast("Recherches récentes effacées.");
     case "btnDemo": return ouvrirDemo();
+    case "btnTuto": localStorage.removeItem("eai4-tuto"); if (!db) montrer("ouvrir"); else montrer("ouvrir"); afficherTuto(0); return window.scrollTo(0, 0);
     case "btnVerrou": if (db) db.close(); db = null; enDemo = false; aCherche = false; $("#btnVerrou").hidden = true; $("#res").innerHTML = ""; return demarrer();
     case "btnVierge": return ouvrirImport();
     case "vAnnuler": return montrer("ouvrir");
@@ -715,7 +784,9 @@ async function creerVierge() {
   $("#vJournal").textContent = "Lecture des exports…"; $("#vCreer").disabled = true;
   try {
     if (!SQL) SQL = await initSqlJs({ locateFile: (f) => f });
-    const convs = (await ElephantVierge.lireFichiers(vFichiers, J)).concat(vCollages);
+    let lus = 0; const nf = vFichiers.length || 1;
+    progression(0.03, "Je lis tes exports…");
+    const convs = (await ElephantVierge.lireFichiers(vFichiers, (t) => { J(t); if (/^[^›]+ : (\d+ conversation|illisible)/.test(t)) progression(0.03 + 0.6 * Math.min(1, ++lus / nf), `Je lis tes exports… (${Math.min(lus, nf)}/${nf})`); })).concat(vCollages);
     if (!convs.length) throw new Error("aucune conversation reconnue (ouvre le guide d'import, ou colle la conversation à la main)");
     let d;
     if (vModeAjout) {
@@ -725,11 +796,13 @@ async function creerVierge() {
       d = new SQL.Database(new Uint8Array(clair));
       if (vSourceAjout === "cortex") { try { await Delta.appliquerEnAttente(d, phrase); } catch (e) {} J("Base de départ : ta sauvegarde Cortex restaurée."); }
     } else d = ElephantVierge.baseNeuve(SQL);
+    progression(0.7, "Je range tes conversations…"); await new Promise((r) => setTimeout(r, 30));
     const r = ElephantVierge.ajouter(d, convs, J);
-    J("Chiffrement…");
+    J("Chiffrement…"); progression(0.85, "Je chiffre ta base…");
     const blob = await chiffrer(d.export(), phrase); d.close();
     const avant = await idbGet("vierge"); if (avant) await idbPut("vierge-precedent", avant); // v4.0.3 : aussi avant un REMPLACEMENT
-    await idbPut("vierge", blob); base = "vierge"; localStorage.setItem("eai4-base", base);
+    await idbPut("vierge", blob); aUneBaseAppareil = true; base = "vierge"; localStorage.setItem("eai4-base", base);
+    try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {} // demande au navigateur de ne pas effacer la base pour faire de la place
     journal("import_exports", { fichiers: vFichiers.length, collages: vCollages.length, conversations: r.conversations, messages: r.messages, ajout: vModeAjout });
     J((vModeAjout ? "Base complétée" : "Base créée") + ", chiffrée et enregistrée sur cet appareil. Ouverture…");
     if (!vModeAjout) J("Conseil : fais tout de suite une sauvegarde hors de l'appli — Réglages › « Exporter ma base chiffrée » (si l'appli ou le navigateur est effacé, la base part avec).");
@@ -737,7 +810,11 @@ async function creerVierge() {
     await ouvrir(phrase);
     if (!vModeAjout) toast("Base créée. Conseil : fais tout de suite une sauvegarde — Réglages › « Exporter ma base chiffrée ».", 9000);
   } catch (x) { J("Erreur : " + (x.message || x)); }
-  finally { $("#vCreer").disabled = false; majPrets(); }
+  finally {
+    $("#vCreer").disabled = false; majPrets(); finProgression();
+    // v4.0.3 : Android — les copies des exports (en clair) faites par le sélecteur sont effacées dès la fin de l'import
+    try { const S = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.SelecteurDocument; if (S && S.vider) await S.vider(); } catch (e) {}
+  }
 }
 
 $("#vP1").addEventListener("input", majRobustesse);

@@ -154,3 +154,47 @@ body.sans-base #onglets [data-v="recherche"], body.sans-base #onglets [data-v="i
 body.sans-base #onglets [data-v="medias"], body.sans-base #onglets [data-v="ameliorations"] { display: none !important; }
 .avert { border-left: 3px solid #f0b429; background: rgba(240,180,41,.08); padding: 8px 10px; border-radius: 6px; font-size: 13px; margin: 8px 0; }
 .force[data-niveau="0"], .force[data-niveau="1"] { color: var(--ko); } .force[data-niveau="2"] { color: #f0b429; } .force[data-niveau="3"] { color: var(--ok); }
+
+/* ============ v4.0.3 : « mode Zen » au premier lancement, visite guidée, progression, pastilles par IA ============ */
+/* Zen : aucune base sur l'appareil → seulement l'éléphant, sa bulle, un gros bouton « Créer ma base » et des liens discrets */
+body.zen #barre, body.zen #modeBascule, body.zen #blocOptions, body.zen #blocVues, body.zen #blocRecents, body.zen #blocIdees,
+body.zen #resumeFiltres, body.zen #filtres, body.zen #v-ouvrir > .carte > h2, body.zen #v-ouvrir > .carte > hr { display: none !important; }
+body.zen #v-ouvrir > .carte { background: transparent; border-color: transparent; box-shadow: none; }
+body.zen .premier-pas { border: 0; text-align: center; padding: 0; }
+body.zen .premier-pas > p:first-child { display: none; }
+body.zen .premier-pas .import-actions { flex-direction: column; align-items: center; }
+body.zen #btnVierge { font-size: 18px; padding: 14px 34px; min-height: 54px; border-radius: 999px; background: var(--a); color: #05070c; font-weight: 700; border: 0;
+  box-shadow: 0 0 0 4px var(--cyan-dim), 0 8px 30px rgba(34,211,238,.25); }
+body.zen #btnGuide, body.zen #btnAide2 { background: transparent; border: 0; color: var(--m); text-decoration: underline; min-height: 32px; padding: 4px 8px; font-size: 14px; }
+body.zen #cortexRepli { text-align: center; }
+body.zen #btnDejaCortex { background: transparent; border: 1px solid var(--b); color: var(--m); font-size: 13px; }
+body.zen #cortexExplication { font-size: 12px; max-width: 34em; margin: 6px auto 0; opacity: .85; }
+.import-actions .primaire, #btnVierge.primaire { background: var(--a); color: #05070c; font-weight: 600; }
+/* bulle de l'éléphant */
+.bulle { position: relative; margin: 0 auto 18px; max-width: 520px; background: linear-gradient(180deg, rgba(34,211,238,.10), rgba(167,139,250,.10)); border: 1px solid rgba(34,211,238,.35);
+  border-radius: 18px; padding: 14px 16px 12px; text-align: left; line-height: 1.5; }
+.bulle::before { content: ""; position: absolute; top: -9px; left: 50%; width: 16px; height: 16px; transform: translateX(-50%) rotate(45deg);
+  background: #0b1822; border-left: 1px solid rgba(34,211,238,.35); border-top: 1px solid rgba(34,211,238,.35); }
+.bulle .qui { font-size: 12px; color: var(--a); font-weight: 700; letter-spacing: .02em; margin-bottom: 4px; }
+.bulle .dit { font-size: 16px; margin: 0; }
+.bulle .dit + .dit { margin-top: 6px; }
+.bulle .liens { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.bulle .liens button { font-size: 13px; min-height: 36px; }
+.bulle .nav { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.bulle .nav .points { flex: 1; display: flex; gap: 5px; }
+.bulle .nav .points i { width: 7px; height: 7px; border-radius: 50%; background: var(--b); } .bulle .nav .points i.on { background: var(--a); }
+.bulle .nav button { min-height: 36px; } .bulle .nav .passer { background: transparent; border: 0; color: var(--m); text-decoration: underline; }
+/* travail en cours : halo qui pulse autour de l'éléphant + vraie barre de progression */
+@keyframes eaiPouls { 0%,100% { opacity: .55; transform: translate(-50%,-50%) scale(1); } 50% { opacity: 1; transform: translate(-50%,-50%) scale(1.18); } }
+body.travail .hero .glow { animation: eaiPouls 1.4s ease-in-out infinite !important; opacity: 1; }
+.progression { height: 6px; max-width: 420px; margin: 6px auto 2px; background: var(--chip); border-radius: 99px; overflow: hidden; position: relative; z-index: 3; }
+.progression i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--a), var(--violet)); border-radius: 99px; transition: width .25s ease; }
+.progression.indetermine i { width: 35%; animation: eaiVa 1.1s ease-in-out infinite; }
+@keyframes eaiVa { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+.prog-texte { text-align: center; margin: 2px 0 8px; position: relative; z-index: 3; }
+@media (prefers-reduced-motion: reduce) { body.travail .hero .glow, .progression.indetermine i { animation: none !important; } .progression.indetermine i { width: 100%; opacity: .6; } }
+/* pastilles discrètes par IA (résultats, fil, Par IA) */
+.badge[data-ia]::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; background: var(--pastille, var(--m)); }
+.badge[data-ia="chatgpt"] { --pastille: #10a37f; } .badge[data-ia="claude"] { --pastille: #d97757; } .badge[data-ia="gemini"] { --pastille: #4f8ef7; }
+.badge[data-ia="grok"] { --pastille: #e8eef6; } .badge[data-ia="mistral"] { --pastille: #fa7a1e; } .badge[data-ia="perplexity"] { --pastille: #20b8cd; }
+.badge[data-ia="copilot"] { --pastille: #a78bfa; } .badge[data-ia="deepseek"] { --pastille: #4d6bfe; } .badge[data-ia="euria"] { --pastille: #f0b429; }

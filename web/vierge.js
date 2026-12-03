@@ -82,8 +82,9 @@ CREATE TABLE titres (conv INTEGER, titre_norm TEXT);
 
   // ---------------------------------------------------------------- analyseurs -> [{ia, conv_id, titre, url, msgs:[{role,auteur,ts,texte}]}]
   // v4.0.3 : les exports ChatGPT/DeepSeek sont des ARBRES (mapping/parent/children) : une réponse régénérée ou une question
-  // modifiée crée une branche. Le fil vu à l'écran est le chemin racine → current_node ; les branches abandonnées ne sont plus
-  // importées (avant : tout l'arbre était aplati et trié par date). Sans current_node : ancien comportement (tous les nœuds).
+  // modifiée crée une branche. Le fil principal = chemin racine → current_node (le fil vu à l'écran ; avant : tout l'arbre était
+  // aplati et trié par date). Pour ChatGPT, les messages des AUTRES branches ne sont pas perdus : ils sont gardés à part, dans une
+  // conversation « ↳ branches alternatives » liée (même conv_id + « #branches »). Sans current_node : tous les nœuds, comme avant.
   function cheminCourant(c) {
     const map = c.mapping || {}; let id = c.current_node; if (!id || !map[id]) return null;
     const out = [], vu = new Set();
@@ -94,15 +95,18 @@ CREATE TABLE titres (conv INTEGER, titre_norm TEXT);
   // passait en dernier, « null » étant trié après les chiffres)
   function trierTs(msgs) { return msgs.every((m) => m.ts) ? msgs.sort((a, b) => String(a.ts).localeCompare(String(b.ts))) : msgs; }
   function chatgpt(d) {
-    return d.filter((c) => c && c.mapping).map((c) => {
+    return d.filter((c) => c && c.mapping).flatMap((c) => {
       const chemin = cheminCourant(c), noeuds = chemin || Object.values(c.mapping);
       const versMsg = (m) => ({ role: m.author.role, auteur: m.author.role === "user" ? "Moi" : "ChatGPT", ts: iso(m.create_time),
         texte: ((m.content && m.content.parts) || []).filter((x) => typeof x === "string").join("\n") });
       const garder = (m) => m && m.author && ["user", "assistant"].includes(m.author.role);
       let msgs = noeuds.map((n) => n && n.message).filter(garder).map(versMsg).filter((m) => m.texte.trim());
       msgs = chemin ? msgs : trierTs(msgs);
-      const total = Object.values(c.mapping).map((n) => n && n.message).filter(garder).map(versMsg).filter((m) => m.texte.trim()).length;
-      return { ia: "chatgpt", conv_id: c.id || c.conversation_id || c.title, titre: c.title, url: c.id ? "https://chatgpt.com/c/" + c.id : null, msgs, branchesIgnorees: total - msgs.length };
+      const id = c.id || c.conversation_id || c.title, url = c.id ? "https://chatgpt.com/c/" + c.id : null;
+      const surChemin = new Set(chemin || []);
+      const autres = chemin ? trierTs(Object.values(c.mapping).filter((n) => n && !surChemin.has(n)).map((n) => n.message).filter(garder).map(versMsg).filter((m) => m.texte.trim())) : [];
+      const principal = { ia: "chatgpt", conv_id: id, titre: c.title, url, msgs, branchesAlternatives: autres.length };
+      return autres.length ? [principal, { ia: "chatgpt", conv_id: id + "#branches", titre: "↳ branches alternatives — " + (c.title || "(sans titre)"), url, msgs: autres, estBranches: true }] : [principal];
     });
   }
   function claude(d) {
@@ -410,10 +414,10 @@ CREATE TABLE titres (conv INTEGER, titre_norm TEXT);
         const annexes = entrees.filter((e) => /(^|\/)(chat\.html|users?\.json|projects\.json|memories\.json|message_feedback\.json|model_comparisons\.json|shared_conversations\.json|group_chats\.json)$/i.test(e.nom));
         if (annexes.length) { log(`${f.name} › ${annexes.length} fichier(s) annexe(s) ignoré(s) (${annexes.map((e) => e.nom.split("/").pop()).join(", ")}) : seules les conversations de conversations.json sont lues`); entrees = entrees.filter((e) => !annexes.includes(e)); }
       }
-      for (const e of entrees) { let r = []; try { r = analyser(e.nom, e.texte); } catch (x) { r = []; } n += r.length; for (const c of r) { branches += c.branchesIgnorees || 0; for (const m of c.msgs || []) if (m.roleDevine) devines++; } convs.push(...r); }
+      for (const e of entrees) { let r = []; try { r = analyser(e.nom, e.texte); } catch (x) { r = []; } n += r.filter((c) => !c.estBranches).length; for (const c of r) { branches += c.branchesAlternatives || 0; for (const m of c.msgs || []) if (m.roleDevine) devines++; } convs.push(...r); }
       log(`${f.name} : ${n} conversation(s) reconnue(s)` + (n ? "" : " — " + (entrees.length === 1 ? raisonEchec(entrees[0].nom, entrees[0].nom === f.name || entrees[0].nom === f.webkitRelativePath ? u : new TextEncoder().encode(entrees[0].texte)) : "aucun fichier de conversations reconnu dans l'archive : voir le guide d'import"))
         + (devines ? ` · ${devines} message(s) sans rôle clair, classé(s) « IA »` : "")
-        + (branches ? ` · ${branches} message(s) de branches abandonnées (réponses régénérées, questions modifiées) non importé(s) : seul le fil affiché est gardé` : ""));
+        + (branches ? ` · ${branches} message(s) de branches alternatives (réponses régénérées, questions modifiées) gardé(s) à part, dans « ↳ branches alternatives »` : ""));
     }
     return convs;
   }

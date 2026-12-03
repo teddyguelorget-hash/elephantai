@@ -14,7 +14,19 @@
 - Tout ce qu'il faut pour **reconstruire, vérifier et faire évoluer** le projet est dans le dépôt : formats spécifiés avec vecteurs de test, tests automatiques, CI, archive web reproductible, procédure de construction.
 - Le code est sous AGPL-3.0-only : n'importe qui peut reprendre le projet sous un autre nom (le nom et le logo « elephantAI » restent réservés, voir `NOTICE`).
 - Les archives Zenodo (DOI concept `10.5281/zenodo.24766175`) gardent chaque version publiée, même si le dépôt GitHub disparaît.
-- *À décider par le mainteneur* : désigner une personne de confiance (co-mainteneur ou dépositaire) et l'écrire ici.
+- **Une personne de confiance est désignée** par le mainteneur pour la continuité du projet (son identité n'est pas publiée).
+
+## Ouverture par paliers
+Les contributions de code s'ouvriront par étapes, chacune déclenchée par un critère vérifiable :
+
+| Palier | Ce qui s'ouvre | Condition |
+|---|---|---|
+| 0 (aujourd'hui) | issues, discussions, signalements de sécurité, implémentations tierces du format | — |
+| 1 | petites contributions (docs, traductions, exemples d'exports **fictifs**) | `CLA.md` relu par un juriste ; une relecture juridique est recommandée avant toute signature |
+| 2 | contributions de code sur le cœur | palier 1 + tests de fidélité d'import publics (corpus anonymisé, `outils/anonymiser_export.py`) + CI verte |
+| 3 | co-maintenance | une seconde personne avec droit de publication, désignée par écrit |
+
+**Qui décide** : le mainteneur. **Quand** : à chaque version (annoncé dans le `CHANGELOG.md`). **Règle** : un palier ne s'ouvre que si sa condition est remplie et publiée.
 
 ## Décisions
 Les décisions importantes (licence, format, retrait d'un module) sont annoncées dans le `CHANGELOG.md` et, si elles touchent les utilisateurs, dans une issue publique avant d'être appliquées.

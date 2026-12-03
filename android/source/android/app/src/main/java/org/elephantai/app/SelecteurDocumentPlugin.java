@@ -124,6 +124,13 @@ public class SelecteurDocumentPlugin extends Plugin {
         }).start();
     }
 
+    // v4.0.3 : la page appelle vider() dès la fin de l'import : les copies en clair des exports ne restent pas dans le cache
+    @PluginMethod
+    public void vider(PluginCall call) {
+        viderCache();
+        call.resolve();
+    }
+
     private File dossierCache() {
         File d = new File(getContext().getCacheDir(), "import-cortex");
         //noinspection ResultOfMethodCallIgnored

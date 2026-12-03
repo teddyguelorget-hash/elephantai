@@ -35,8 +35,9 @@ Tous les binaires officiels sont dans les **[Releases GitHub](https://github.com
 
 ### Android
 1. Télécharge [`elephantAI-v4.0.2-release.apk`](https://github.com/teddyguelorget-hash/elephantai/releases/download/v4.0.2/elephantAI-v4.0.2-release.apk) depuis la [Release v4.0.2](https://github.com/teddyguelorget-hash/elephantai/releases/tag/v4.0.2) (build **release**, signé par l'auteur, non débogable). Elle s'installe **par-dessus** la v4.0.0 / v4.0.1 release (même clé) en gardant ta base.
-2. Autorise l'installation depuis cette source, installe, ouvre « elephantAI v4 » (identifiant `org.elephantai.v4`).
-3. Touche « ? » pour l'aide, puis « Créer ou compléter ma base ».
+2. Touche le fichier dans l'appli Fichiers. Android demande d'autoriser « Installer des applis inconnues » pour l'appli qui ouvre l'APK : autorise-la (tu pourras le retirer après).
+3. **Play Protect** peut proposer d'analyser l'appli ou afficher « Appli non reconnue » : c'est normal hors Play Store. Laisse l'analyse se faire, puis « Plus de détails » → « Installer quand même ». Vérifie l'empreinte (plus bas) si tu as un doute.
+4. Ouvre « elephantAI v4 » (identifiant `org.elephantai.v4`) : au premier lancement, l'éléphant te fait une courte visite guidée (que tu peux passer, et revoir depuis l'Aide), puis « Créer ma base ».
 
 Si tu avais installé l'ancien APK « debug », désinstalle-le d'abord (exporte ta base avant : Réglages → « Exporter ma base chiffrée ») : Android refuse de remplacer une appli signée par une autre clé.
 
@@ -138,6 +139,17 @@ Une Cortex, c'est la **sauvegarde chiffrée de ta base** : tout ton historique d
 
 Pour la rouvrir sur un appareil qui n'a pas encore de base : sur l'écran d'accueil, touche « J'ai déjà une sauvegarde Cortex », puis « Choisir depuis Drive / Fichiers », et tape ta phrase. Ce bouton est replié au premier lancement (depuis la v4.0.2) : un nouvel utilisateur n'en a pas besoin.
 
+## Sauvegarde en deux étages
+
+1. **Le filet de sécurité** : garde tes exports d'origine (zip, json, html) de côté, idéalement sur une **clé USB hors ligne**, car ils sont **en clair**. Pas dans un dossier partagé ni synchronisé.
+2. **Le coffre-fort actif** : elephantAI, ta base chiffrée. Exporte-la régulièrement (Réglages → « Exporter ma base chiffrée ») et range le fichier où tu veux.
+
+Si tout disparaît, tu réimportes tes exports ; si tu changes d'appareil, tu rouvres ta sauvegarde chiffrée.
+
+## Tu as un assistant IA ?
+
+Un assistant (bot, agent) peut t'aider à demander tes exports et à les ranger ; sur ordinateur, il peut aussi chercher dans ta base en lecture seule via le pont MCP, si tu le branches toi-même. C'est toi qui te connectes aux sites ; ne donne jamais un mot de passe ni ta phrase à une IA. Pas à pas, avec des demandes à copier-coller : [`docs/TUTO-ASSISTANT-IA.md`](docs/TUTO-ASSISTANT-IA.md).
+
 ## Récupérer tes conversations
 
 | Service | Où demander l'export | Fichier à importer |
@@ -157,6 +169,8 @@ Les procédures changent souvent : l'Aide et le guide intégrés indiquent la da
 ## Confidentialité et responsabilité
 
 - Tout reste sur ton appareil. elephantAI ne transmet rien à personne.
+- Sur Android, l'appli est exclue de la sauvegarde automatique Android (`allowBackup=false`) et efface ses copies temporaires des exports à la fin de chaque import.
+- Sur PC, la base vit dans le navigateur, liée à l'adresse `http://127.0.0.1:8766`. Si ce port est occupé, l'appli prend le suivant : c'est une autre adresse, donc ta base n'y apparaît pas ; ferme l'autre programme et relance, ou rouvre ta sauvegarde chiffrée.
 - Tu es seul responsable des données que tu importes, de leur conservation et de ta phrase secrète : **phrase perdue = base illisible**, personne ne peut la récupérer.
 - Respecte les conditions d'utilisation de chaque service et la vie privée des personnes citées dans tes conversations.
 - Logiciel fourni « tel quel », sans garantie (voir LICENSE).
@@ -181,6 +195,10 @@ Fichiers concernés : `web/conference.js`, `extension/` (voir `docs/EXPERIMENTAL
 - Base de démo fictive : `DEMO/cortex-demo/` et, intégrée à l'appli, `web/DEMO/` (phrase publique dans `PHRASE-DEMO.txt`).
 - Scan de secrets : `python3 outils/scanner_secrets.py` (et `gitleaks detect --no-git --source .`).
 - Ne versionne jamais de données personnelles : `.gitignore` exclut bases, index, exports et clés.
+
+## Gouvernance
+
+Mainteneur unique aujourd'hui ; une personne de confiance est désignée pour la continuité. Les contributions de code s'ouvriront **par paliers** : contrat de contribution (`CLA.md`) relu par un juriste, puis tests de fidélité publics, puis co-maintenance. Détail : [`GOVERNANCE.md`](GOVERNANCE.md).
 
 ## Sécurité
 

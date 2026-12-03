@@ -24,7 +24,21 @@ try {
   // 1) premier lancement épuré
   ok("premier lancement : pas de barre de recherche ni de filtres tant qu'aucune base n'est ouverte", !(await vis("#barre")) && !(await vis("#blocOptions")) && !(await vis("#blocRecents")));
   ok("premier lancement : vues sans objet cachées (Recherche, Par IA, Ce jour-là, Médias, Améliorations)", !(await vis('#onglets [data-v="recherche"]')) && !(await vis('#onglets [data-v="ia"]')) && !(await vis('#onglets [data-v="jour"]')) && !(await vis('#onglets [data-v="medias"]')) && !(await vis('#onglets [data-v="ameliorations"]')));
-  ok("premier lancement : restent Réglages, Guide d'import, Aide, « Créer ou compléter ma base » et le lien vers la démo", await vis('#onglets [data-v="reglages"]') && await vis('#onglets [data-v="guide"]') && await vis('#onglets [data-v="aide"]') && await vis("#btnVierge") && await vis("#btnDemo"));
+  ok("premier lancement (Mode Zen) : onglets cachés ; restent « ? », un gros « Créer ma base », la démo et « J'ai déjà une sauvegarde » discret", await pg.evaluate(() => document.body.classList.contains("zen")) && !(await vis("#blocVues")) && await vis("#btnAide") && await vis("#btnVierge") && await vis("#btnDemo") && await vis("#btnDejaCortex") && await pg.evaluate(() => document.querySelector("#btnVierge").textContent.trim() === "Créer ma base"));
+  ok("Mode Zen : identité gardée (fond #05070c, bouton principal cyan #22d3ee)", await pg.evaluate(() => getComputedStyle(document.body).backgroundColor === "rgb(5, 7, 12)" && getComputedStyle(document.querySelector("#btnVierge")).backgroundColor === "rgb(34, 211, 238)"));
+  // visite guidée : l'éléphant parle, un message par écran, liens officiels, on peut la passer et la revoir
+  ok("visite guidée : affichée au 1er lancement, l'éléphant se présente (1/6 hors Android, sans l'écran Play Protect)", await vis("#tuto") && await pg.evaluate(() => /moi c'est l'éléphant/.test(document.querySelector("#tuto").textContent) && /1\/6/.test(document.querySelector("#tuto").textContent) && !/Play Protect/.test(TUTO.map((t) => t.dit.join(" ")).join(" "))));
+  ok("visite guidée : ton honnête (« rassemble et fouille… ce que tu me confies », pas de « va chercher »)", await pg.evaluate(() => { const t = TUTO.map((x) => x.dit.join(" ")).join(" "); return /rassemble et fouille/.test(t) && !/va chercher/.test(t) && /sauf modèle local/.test(t); }));
+  for (let k = 0; k < 2; k++) await pg.evaluate(() => document.querySelector('#tuto [data-tuto="suiv"]').click());
+  ok("visite guidée : écran des exports avec les pages OFFICIELLES (Google Takeout, aide OpenAI, aide Anthropic), pas de connexion intégrée", await pg.evaluate(() => { const b = [...document.querySelectorAll("#tuto [data-tuto^='url:']")].map((x) => x.dataset.tuto); return b.includes("url:https://takeout.google.com/") && b.some((u) => u.startsWith("url:https://help.openai.com/")) && b.some((u) => u.startsWith("url:https://support.claude.com/")) && /je ne me connecte nulle part/.test(document.querySelector("#tuto").textContent); }));
+  await pg.evaluate(() => document.querySelector('#tuto [data-tuto="passer"]').click());
+  ok("visite guidée : « Passer » la ferme et s'en souvient", !(await vis("#tuto")) && await pg.evaluate(() => localStorage.getItem("eai4-tuto") === "vu"));
+  await pg.evaluate(() => document.querySelector("#btnAide").click()); await wait(300);
+  await pg.evaluate(() => document.querySelector("#btnTuto").click()); await wait(200);
+  ok("visite guidée : « Revoir la visite guidée » depuis l'Aide la relance au début", await vis("#tuto") && await pg.evaluate(() => /1\//.test(document.querySelector("#tuto .qui").textContent)));
+  await pg.evaluate(() => { for (let k = 0; k < 4; k++) document.querySelector('#tuto [data-tuto="suiv"]').click(); document.querySelector('#tuto [data-tuto="aide:assistant-ia"]').click(); }); await wait(600);
+  ok("visite guidée : le lien « Ce qu'un assistant peut faire » ouvre la bonne fiche d'aide", await pg.evaluate(() => { const f = document.querySelector('[data-aide-id="assistant-ia"]'); return !!f && f.open && /lecture seule/.test(f.textContent); }));
+  await pg.evaluate(() => { document.querySelector('#tuto [data-tuto="passer"]').click(); montrer("ouvrir"); }); await wait(200);
   // 2) démo fictive
   await pg.evaluate(() => document.querySelector("#btnDemo").click());
   await pg.waitForFunction(() => /Démo/.test(document.querySelector("#etat").textContent), { timeout: 60000 }).catch(() => {});
@@ -85,6 +99,11 @@ try {
   const apres = await p3.evaluate(() => ({ n: q1("SELECT count(*) n FROM messages").n, demo: q1("SELECT count(*) n FROM msg_fts WHERE msg_fts MATCH 'pain'").n, claude: q1("SELECT count(*) n FROM conversations WHERE ia='claude'").n, base }));
   ok("complément de la Cortex restaurée : la démo (« pain perdu ») ET les conversations Claude ajoutées sont dans la même base", apres.demo > 0 && apres.claude > 0 && apres.base === "vierge", JSON.stringify(apres));
   ok("complément : la Cortex importée d'origine est restée intacte", await p3.evaluate(async () => { const a = new Uint8Array(await idbGet("cortex")), b = new Uint8Array(await (await fetch("DEMO/cortex.sqlite.gz.enc")).arrayBuffer()); return a.length === b.length && a.every((x, i) => x === b[i]); }));
+  ok("progression : barre role=progressbar présente et repliée une fois le travail fini (halo arrêté)", await p3.evaluate(() => document.querySelector("#progression").getAttribute("role") === "progressbar" && document.querySelector("#progression").hidden && !document.body.classList.contains("travail")));
+  ok("base d'exports : filtre « Statut » (sans objet en v4) caché", await p3.evaluate(() => document.querySelector("#fsStatut").hidden));
+  await p3.evaluate(() => { document.querySelector("#q").value = "pain perdu"; document.querySelector("#barre").requestSubmit(); }); await wait(800);
+  ok("pastilles de couleur par IA : chaque badge porte data-ia et une pastille colorée, le nom reste écrit (pas seulement la couleur)", await p3.evaluate(() => { const b = [...document.querySelectorAll("#res .badge[data-ia]")]; return b.length > 0 && b.every((x) => x.textContent.trim().length > 0 && getComputedStyle(x, "::before").backgroundColor !== "rgba(0, 0, 0, 0)"); }));
+  ok("écran d'import : rappel « exports d'origine en clair, à ranger hors ligne »", await p3.evaluate(() => /en clair/.test(document.querySelector("#vClair").textContent) && /hors ligne/.test(document.querySelector("#vClair").textContent)));
   // recherches : pas de texte en clair dans le stockage par défaut
   await p3.evaluate(() => { document.querySelector("#q").value = "pain perdu"; document.querySelector("#barre").requestSubmit(); }); await wait(800);
   const st = await p3.evaluate(() => ({ hist: localStorage.getItem("eai4-hist"), j: localStorage.getItem("eai4-journal") || "", recents: document.querySelector("#recents").textContent }));
