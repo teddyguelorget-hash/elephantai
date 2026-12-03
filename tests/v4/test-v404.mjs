@@ -128,6 +128,7 @@ print(json.dumps({"meme": r("refait.apk"), "trafique": r("trafique.apk")}))`, R,
   ok("comparer_apk.py : APK publié (avec signature v1) = APK reconstruit non signé → même contenu (code 0)", ca.meme === 0, JSON.stringify(ca));
   ok("comparer_apk.py : un seul fichier modifié dans l'APK → différence détectée (code 1)", ca.trafique === 1, JSON.stringify(ca));
   ok("construire-apk.sh : EAI_APK_NON_SIGNE=1 produit le release non signé à comparer (documenté)", /EAI_APK_NON_SIGNE:-0\}" = 1 \]/.test(fs.readFileSync(R + "/android/construire-apk.sh", "utf8")) && /EAI_APK_NON_SIGNE=1/.test(fs.readFileSync(R + "/docs/CONSTRUIRE-ET-VERIFIER.md", "utf8")));
+  ok("Aide : plus de « clé de test » pour l'APK (il est signé release par l'auteur) ; README : Python requis seulement depuis le code source (revue Perplexity)", !/clé de test/.test(fs.readFileSync(W + "/aide-questions.js", "utf8")) && /Python 3\.10\+ requis pour lancer depuis le code source/.test(fs.readFileSync(R + "/README.md", "utf8")));
   // ---------------------------------------------------------------- 6. version et docs
   const [VN, VC] = fs.readFileSync(R + "/VERSION", "utf8").split("\n");
   ok("version : VERSION = 4.0.4 / versionCode 43, propagée (config.js, build.gradle)", VN === "4.0.4" && VC === "43" && require(W + "/config.js").version === VN && /versionCode 43\b/.test(fs.readFileSync(R + "/android/source/android/app/build.gradle", "utf8")));

@@ -118,8 +118,8 @@ Get-FileHash .\elephantAI-v4.0.3-release.apk -Algorithm SHA256
 
 Les `.exe` Windows ne sont pas signés Authenticode : SmartScreen affichera un avertissement ; fie-toi à l'empreinte SHA-256 ci-dessus.
 
-### Linux / macOS (navigateur)
-Python 3.10+ requis, aucune dépendance à installer :
+### Linux / macOS (navigateur, depuis le code source)
+Python 3.10+ requis pour lancer depuis le code source (les versions Linux et Windows téléchargées l'embarquent déjà), aucune dépendance à installer :
 ```
 ./lancer.sh
 ```
