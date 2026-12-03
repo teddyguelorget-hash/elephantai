@@ -1,6 +1,6 @@
 # Journal des versions — elephantAI
 
-## 4.0.3 — préparée, pas encore publiée — réponses aux relectures externes
+## 4.0.3 — 3 décembre 2026 — réponses aux relectures externes
 - **Premier lancement** : sans base, la barre de recherche, les filtres et les onglets vides sont cachés ; bouton « Essayer avec la base de démo » (conversations inventées, phrase publique, ouverte en mémoire seulement, export refusé).
 - **Création de base** : avertissement « phrase perdue = base illisible » sous le champ, estimation de robustesse de la phrase, conseil d'exporter une sauvegarde chiffrée juste après la création.
 - **Import** (`web/vierge.js`) : une conversation présente deux fois dans un même lot est **fusionnée** (avant : la 2ᵉ occurrence était ignorée) ; doublons reconnus par **comparaison exacte** (rôle, date, texte) au lieu d'une empreinte FNV 32 bits ; colonne `sha256` = vrai SHA-256 ; **bornes zip** (20 000 entrées, 256 Mo par entrée, 1 Go au total) ; chaque fichier sans résultat reçoit une **cause** (fichier Cortex déposé au mauvais endroit, PDF, image, JSON tronqué, HTML non reconnu…) ; messages au rôle inconnu signalés.

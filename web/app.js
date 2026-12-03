@@ -196,7 +196,7 @@ async function demarrer() {
   const aUneBase = !!blob || (base === "vierge" && !!(await idbGet("vierge")));
   aUneBaseAppareil = aUneBase || !!(await idbGet("vierge")) || (!PC && !!(await idbGet("cortex")));
   if (db) return; // v4.0.3 : la démo (ou une base) a été ouverte pendant le chargement : ne pas écraser l'écran ni l'état
-  if (editionVierge && !aUneBase) info = "Aucune base sur cet appareil pour l'instant : c'est normal au premier lancement. Touche « Créer ou compléter ma base » (le bouton « ? » explique tout, même sans connexion).";
+  if (editionVierge && !aUneBase) info = "Aucune base sur cet appareil pour l'instant : c'est normal au premier lancement. Touche « Créer ma base » (le bouton « ? » explique tout, même sans connexion).";
   $("#ouvrirInfo").textContent = info + (man && man.fabrique_le ? ` Fabriquée le ${dateFr(man.fabrique_le)}.` : "");
   $("#repliInfo").textContent = info;
   replierCortex(aUneBase);

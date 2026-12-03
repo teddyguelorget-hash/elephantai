@@ -8,7 +8,7 @@
 
 elephantAI rassemble dans une seule base locale (« Cortex ») les conversations que tu as eues avec différentes IA (Gemini, ChatGPT, Claude, Grok, Mistral, Perplexity, Copilot, DeepSeek…), à partir des **exports officiels** que chaque service te donne, ou d'un simple **copier-coller**. Tu peux ensuite tout rechercher en quelques millisecondes, sans connexion.
 
-La version 4.0.0 est la **première base publique** du projet : elle est livrée **vide**, sans aucune donnée, et se remplit avec TES exports. Dernière version publiée : **4.0.2** (accueil plus clair pour un nouvel utilisateur). Version **4.0.3 en préparation** dans ce code (démo intégrée, import plus sûr, CI, formats spécifiés) : voir [`CHANGELOG.md`](CHANGELOG.md).
+La version 4.0.0 est la **première base publique** du projet : elle est livrée **vide**, sans aucune donnée, et se remplit avec TES exports. Dernière version : **4.0.3** (Mode Zen et visite guidée, import plus fidèle, recherches non gardées en clair, formats spécifiés, CI) : voir [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Ce que fait la v4
 

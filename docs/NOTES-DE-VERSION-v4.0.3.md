@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only — Copyright (c) 2025-2026 Teddy Guelorget -->
-# elephantAI 4.0.3 — notes de version (préparée, pas encore publiée)
+# elephantAI 4.0.3 — notes de version (3 décembre 2026)
 
 Version de **finition** qui répond aux relectures externes du code : pas de nouveau format, bases 4.0.x lisibles telles quelles, installation par-dessus la 4.0.2 (Android versionCode 42, même clé).
 
