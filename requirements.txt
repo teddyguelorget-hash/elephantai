@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Dépendances Python ÉPINGLÉES (version utilisée par les tests du 3 décembre 2026). Seule dépendance hors bibliothèque standard.
+# Outils Python : core/eai2.py, compiler.py, mcp_pont.py, outils/*.py. Le serveur PC (windows/src/elephantai_pc.py) n'en a pas besoin.
+cryptography==43.0.0

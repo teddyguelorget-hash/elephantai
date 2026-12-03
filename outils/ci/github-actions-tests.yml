@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-# À copier dans .github/workflows/tests.yml (ajout via l'interface GitHub : le jeton de publication n'a pas le droit « workflow »).
-# Tests sans navigateur (Node + Python) : importateur, chiffrement, aide, sécurité (inventaire réseau, CSP, permissions), scan de secrets.
+# elephantAI — intégration continue (4.0.3 : déplacé de outils/ci/ vers .github/workflows/ pour être réellement actif).
+# Tests SANS navigateur (Node + Python) : importateur, chiffrement JS↔Python, aide, sécurité (inventaire réseau exact, CSP,
+# permissions Android), corrections 4.0.3, vecteurs publics du format, archive web reproductible, scan de secrets.
+# Les tests en vrai navigateur (Chrome 158 / Firefox 161, ~600 Mo à télécharger) restent locaux : outils/installer_banc_tests.sh
+# puis tests/lancer-tous-les-tests.sh. Aucun secret n'est utilisé par ce workflow (permissions en lecture seule).
 name: tests
 on:
   push:
@@ -18,7 +21,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install cryptography
+      - run: pip install -r requirements.txt
       - run: node tests/v4/test-import-aide.mjs
       - run: node tests/v4/test-securite.mjs
+      - run: node tests/v4/test-v403.mjs
+      - run: python3 outils/vecteurs_format.py --verifier
+      - run: python3 outils/construire_web_reproductible.py --verifier
+      - run: python3 outils/appliquer_version.py --verifier
       - run: python3 outils/scanner_secrets.py

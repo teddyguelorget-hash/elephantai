@@ -1,0 +1,15 @@
+{
+  "title": "elephantAI",
+  "upload_type": "software",
+  "description": "Mémoire personnelle, locale et chiffrée de toutes ses conversations avec des IA : import d'exports officiels ou de copier-coller, recherche plein texte hors ligne, sans API payante ni serveur. Double licence : GNU AGPL-3.0-only ou licence commerciale (voir COMMERCIAL.md).",
+  "creators": [
+    { "name": "Guelorget, Teddy" }
+  ],
+  "license": "agpl-3.0-only",
+  "access_right": "open",
+  "keywords": ["mémoire personnelle", "IA", "export", "recherche locale", "SQLite FTS5", "chiffrement", "hors ligne"],
+  "related_identifiers": [
+    { "identifier": "https://github.com/teddyguelorget-hash/elephantai", "relation": "isSupplementTo", "scheme": "url" }
+  ],
+  "notes": "Concept DOI (toutes les versions) : 10.5281/zenodo.24766175. Le DOI atteste le contenu et la date de l'archive source, pas la titularité des droits ni l'authenticité des binaires (voir docs/PREUVE-ET-CONFIANCE.md)."
+}
