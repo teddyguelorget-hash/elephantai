@@ -11,7 +11,7 @@ const ImportCortex = (() => {
   const E = (s) => document.querySelector(s);
   const natif = () => !!(EAI_CONFIG.fonctions.importNatif && window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.SelecteurDocument);
   const info = (t) => { const e = E("#majInfo"); if (e) e.textContent = t; };
-  const estDelta = (buf) => buf && buf.byteLength > 40 && new TextDecoder().decode(new Uint8Array(buf, 0, 7)) === "ELEAID1";
+  const estDelta = (buf) => { const e = enteteDe(buf); return !!e && e.type === "D"; }; // ELEAID1 (ancien) ou ELEAID2
 
   /** Classe des fichiers lus [{name, buf}] : cortex, correctifs (delta), manifestes, autres. Fonction pure (testée). */
   async function classer(fichiers) {

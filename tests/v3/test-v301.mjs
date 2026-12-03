@@ -23,7 +23,7 @@ pivot("uia", "exemple-fictif--d4120df28351.jsonl");
 const Bc = compiler(tmp + "/B");
 const dl = JSON.parse(sh("python3", [R0 + "/outils/cortex_delta.py", "--ancienne", tmp + "/A.enc", "--source", SRC, "--sortie", tmp + "/correctif.eaid"], { ELEPHANTAI_PHRASE: PH }));
 ok("cortex_delta.py : fabrique un correctif (messages nouveaux + conversation nouvelle) plus petit que la Cortex complète", dl.nb_messages === Bc.nb_messages - A.nb_messages && dl.nb_conversations_nouvelles === Bc.nb_conversations - A.nb_conversations && fs.statSync(tmp + "/correctif.eaid").size < fs.statSync(tmp + "/B.enc").size, JSON.stringify([dl, A.nb_messages, Bc.nb_messages]));
-ok("correctif : chiffré (en-tête ELEAID1), sans texte lisible", fs.readFileSync(tmp + "/correctif.eaid").subarray(0, 7).toString() === "ELEAID1" && !fs.readFileSync(tmp + "/correctif.eaid").includes("mangue"));
+ok("correctif : chiffré (en-tête ELEAID2), sans texte lisible", fs.readFileSync(tmp + "/correctif.eaid").subarray(0, 7).toString() === "ELEAID2" && !fs.readFileSync(tmp + "/correctif.eaid").includes("mangue"));
 let rien = 0; try { sh("python3", [R0 + "/outils/cortex_delta.py", "--ancienne", tmp + "/B.enc", "--source", SRC, "--sortie", tmp + "/rien.eaid"], { ELEPHANTAI_PHRASE: PH }); } catch (e) { rien = e.status; }
 ok("cortex_delta.py : rien de nouveau → aucun fichier, code 3", rien === 3 && !fs.existsSync(tmp + "/rien.eaid"));
 

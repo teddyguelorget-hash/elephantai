@@ -5,7 +5,7 @@
 #   rapide              contrôle de version + syntaxe de chaque module web + reconstruction des paquets d'extension (quelques secondes)
 #   tests [nom]         toute la suite (tests/lancer-tous-les-tests.sh) ou un seul fichier : ./construire.sh tests test-v301
 #   demo [DOSSIER]      fabrique une Cortex de DÉMONSTRATION fictive (défaut : DEMO/cortex-demo/) — phrase de démo dans DEMO/cortex-demo/PHRASE-DEMO.txt
-#   apk                 APK debug (édition vierge) dans $EAI_APK_DIR (défaut /tmp/eai-apk) ; clé debug locale de TA machine ; EAI_APPID=… pour un identifiant à toi
+#   apk                 APK (édition vierge) dans $EAI_APK_DIR (défaut /tmp/eai-apk) : RELEASE signé si EAI_KEYSTORE + EAI_KEYSTORE_MDP_FICHIER, sinon debug (clé locale) ; EAI_APPID=… pour un identifiant à toi
 #   scan                scanne ce dossier : secrets, Cortex, clés, identifiants Drive, chemins personnels (arrêt au moindre doute)
 #   source-complet      régénère SOURCE-COMPLET-V<version>.md (tout le code en un fichier, pour relecture par une IA)
 #   version X.Y.Z CODE  change la version PARTOUT (fichier VERSION → config, manifestes, gradle, serveur)
@@ -26,7 +26,7 @@ case "$cmd" in
   rapide) rapide ;;
   tests) if [ $# -ge 1 ]; then ( cd tests/v3 && MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1 node "$1.mjs" ); else tests/lancer-tous-les-tests.sh; fi ;;
   demo) python3 outils/fabriquer_cortex_demo.py "$@" ;;
-  apk) D="${EAI_APK_DIR:-/tmp/eai-apk}"; mkdir -p "$D"; android/construire-apk.sh web "$D/elephantAI-v$V-debug.apk" vierge ;;
+  apk) D="${EAI_APK_DIR:-/tmp/eai-apk}"; mkdir -p "$D"; if [ -n "${EAI_KEYSTORE:-}" ]; then T=release; else T=debug; fi; android/construire-apk.sh web "$D/elephantAI-v$V-$T.apk" vierge ;;
   scan) python3 outils/scanner_secrets.py "$@" ;;
   source-complet) python3 outils/construire_source_complet.py ;;
   version) [ $# -eq 2 ] || { echo "usage : version X.Y.Z CODE"; exit 2; }; printf '%s\n%s\n' "$1" "$2" > VERSION; python3 outils/appliquer_version.py ;;

@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (c) 2025-2026 Teddy Guelorget
 # elephantAI v4 — lance tous les tests automatiques.
-#   1) tests/v4/test-import-aide.mjs : SANS navigateur (Node seul) — importateur (chaque format d'exemple), base, chiffrement JS↔Python, aide hors ligne.
+#   1) tests/v4/test-import-aide.mjs et tests/v4/test-securite.mjs : SANS navigateur (Node + python3) — importateur, base, chiffrement JS↔Python,
+#      aide hors ligne ; sel/nonce/en-tête versionné, journaux sans phrase, inventaire réseau exact, CSP, permissions Android.
 #   2) tests/v3/*.mjs : dans de vrais navigateurs. Prérequis : outils/installer_banc_tests.sh (puppeteer-core + Chrome 158 + Firefox 161 dans .banc/),
 #      ou EAI_BANC=/chemin/vers/navigateurs. Sans banc, seuls les tests (1) tournent.
 # Aucune vraie IA, aucun site réel, aucun Drive, aucun envoi. Rapports : ${EAI_RAPPORTS:-/tmp/eai4-rapports}/*.json
@@ -11,6 +12,8 @@ ICI="$(cd "$(dirname "$0")" && pwd)"; RACINE="$(cd "$ICI/.." && pwd)"; OUT="${EA
 KO=0
 EAI_RAPPORT="$OUT/test-import-aide.json" node "$ICI/v4/test-import-aide.mjs" > "$OUT/test-import-aide.log" 2>&1 || KO=1
 tail -n 1 "$OUT/test-import-aide.log"
+EAI_RAPPORT="$OUT/test-securite.json" node "$ICI/v4/test-securite.mjs" > "$OUT/test-securite.log" 2>&1 || KO=1
+tail -n 1 "$OUT/test-securite.log"
 if [ ! -d "$ICI/v3/node_modules/puppeteer-core" ] || { [ -z "${EAI_BANC:-}" ] && [ ! -d "$RACINE/.banc/navigateurs" ]; }; then
   echo "banc navigateurs absent : tests navigateur sautés (outils/installer_banc_tests.sh, ou EAI_BANC=…)"; exit $KO
 fi

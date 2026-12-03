@@ -36,7 +36,13 @@
         </provider>
     </application>
 
-    <!-- Permissions -->
+    <!-- Permissions
+         INTERNET : nécessaire UNIQUEMENT pour deux gestes que l'utilisateur fait lui-même, désactivés tant qu'il ne les déclenche pas :
+           1) « Mettre à jour / importer Cortex » depuis un lien Google Drive qu'il colle (téléchargement de SON fichier chiffré) ;
+           2) l'aperçu d'un fichier Drive dans le lecteur intégré.
+         Les connexions possibles sont bornées par la CSP de web/index.html (connect-src : l'appli elle-même, 127.0.0.1,
+         drive.usercontent.google.com, *.googleusercontent.com). Aucune télémétrie, aucun envoi de la base.
+         Test : tests/v4/test-securite.mjs vérifie que c'est la seule permission demandée et que la CSP n'est pas élargie. -->
 
     <uses-permission android:name="android.permission.INTERNET" />
 </manifest>

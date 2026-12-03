@@ -73,7 +73,7 @@ await pg.evaluate(() => { document.querySelector("#rConference").checked = false
 const dl = fs.mkdtempSync(os.tmpdir() + "/eai4dl-"); const bcdp = await br.target().createCDPSession(); await bcdp.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: dl, browserContextId: ctx.id });
 await pg.evaluate(() => document.querySelector("#rExporter").click()); await wait(2500);
 const exp = fs.readdirSync(dl).filter((f) => f.endsWith(".enc"));
-ok("export de la base chiffrée : fichier .enc téléchargé, en-tête ELEAIM1, sans texte lisible", exp.length === 1 && fs.readFileSync(dl + "/" + exp[0]).subarray(0, 7).toString() === "ELEAIM1" && !fs.readFileSync(dl + "/" + exp[0]).includes("cosmiques"), exp.join(",") + " / " + await pg.evaluate(() => document.querySelector("#rExpMsg").textContent));
+ok("export de la base chiffrée : fichier .enc téléchargé, en-tête ELEAIM2, sans texte lisible", exp.length === 1 && fs.readFileSync(dl + "/" + exp[0]).subarray(0, 7).toString() === "ELEAIM2" && !fs.readFileSync(dl + "/" + exp[0]).includes("cosmiques"), exp.join(",") + " / " + await pg.evaluate(() => document.querySelector("#rExpMsg").textContent));
 // 6) verrou puis aide toujours là
 await pg.evaluate(() => document.querySelector("#btnVerrou").click()); await wait(800);
 await pg.tap("#btnAide"); await wait(300); await pg.evaluate(() => (document.querySelector("#aideQ").value = "")); await pg.type("#aideQ", "j'ai oublié ma phrase"); await wait(500);

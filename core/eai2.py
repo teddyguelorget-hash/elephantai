@@ -30,8 +30,17 @@ JOURNAL = DONNEES / "journal"
 
 NOM_CORTEX = "cortex.sqlite.gz.enc"      # nom FIXE (PC, Android, Drive)
 NOM_MANIFESTE = "manifeste.json"
-MAGIC = b"ELEAIM1"                        # même format que la v1 téléphone : MAGIC | sel 16 | nonce 12 | AES-256-GCM
+# Formats chiffrés (voir docs/ARCHITECTURE.md, « Format de Cortex ») :
+#   v1 (lecture seule, anciens fichiers) : "ELEAIM1" | sel 16 | nonce 12 | AES-256-GCM(données)          — KDF implicite PBKDF2-SHA256 600 000
+#   v2 (écrit depuis la 4.0.0)          : "ELEAIM2" | kdf 1 o | itérations u32 BE | sel 16 | nonce 12 | AES-256-GCM(données, AAD = les 40 octets d'en-tête)
+#   kdf 1 = PBKDF2-HMAC-SHA256. Un nouvel algorithme (ex. Argon2id) prendra un nouvel identifiant sans casser la lecture des anciens fichiers.
+#   Le même schéma sert aux correctifs de Cortex (type "D" : ELEAID1 / ELEAID2). Sel et nonce sont tirés au hasard À CHAQUE chiffrement.
+MAGIC = b"ELEAIM2"                        # en-tête écrit (v2)
+MAGIC_V1 = b"ELEAIM1"                     # en-tête historique, toujours lu
 ITERATIONS = 600_000
+KDF_PBKDF2_SHA256 = 1
+ITERATIONS_MIN, ITERATIONS_MAX = 600_000, 10_000_000   # refus d'un en-tête affaibli ou démesuré
+TAILLE_ENTETE_V2 = 7 + 1 + 4 + 16 + 12
 
 IA_LABELS = {
     "gemini": "Gemini", "claude": "Claude", "chatgpt": "ChatGPT", "grok": "Grok (grok.com)",
@@ -61,26 +70,55 @@ def phrase_env(var: str = "ELEPHANTAI_PHRASE") -> str:
 
 
 # ------------------------------------------------------------------ chiffrement
-def _cle(phrase: str, sel: bytes) -> bytes:
+def _cle(phrase: str, sel: bytes, iterations: int = ITERATIONS) -> bytes:
     from cryptography.hazmat.primitives import hashes
     from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
-    return PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=sel, iterations=ITERATIONS).derive(
+    return PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=sel, iterations=iterations).derive(
         normaliser_phrase(phrase).encode("utf-8"))
 
 
-def chiffrer(data: bytes, phrase: str) -> bytes:
+def magic(type_: str = "M", version: int = 2) -> bytes:
+    """En-tête de 7 octets : b"ELEAI" + type ("M" = Cortex, "D" = correctif) + numéro de format."""
+    return b"ELEAI" + type_.encode("ascii") + str(version).encode("ascii")
+
+
+def lire_entete(blob: bytes) -> dict:
+    """Analyse l'en-tête d'un fichier chiffré elephantAI (v1 ou v2) sans rien déchiffrer."""
+    if len(blob) < 7 + 16 + 12 + 16 or blob[:5] != b"ELEAI" or blob[5:6] not in (b"M", b"D"):
+        raise ValueError("ce fichier n'est pas un Cortex elephantAI")
+    type_, version = blob[5:6].decode(), blob[6:7]
+    if version == b"1":
+        return {"type": type_, "version": 1, "kdf": KDF_PBKDF2_SHA256, "iterations": ITERATIONS,
+                "sel": blob[7:23], "nonce": blob[23:35], "aad": None, "debut": 35}
+    if version == b"2":
+        if len(blob) < TAILLE_ENTETE_V2 + 16:
+            raise ValueError("fichier elephantAI tronqué")
+        kdf, it = blob[7], int.from_bytes(blob[8:12], "big")
+        if kdf != KDF_PBKDF2_SHA256:
+            raise ValueError("format de clé inconnu : mets à jour elephantAI pour ouvrir ce fichier")
+        if not ITERATIONS_MIN <= it <= ITERATIONS_MAX:
+            raise ValueError("en-tête refusé (nombre d'itérations hors limites)")
+        return {"type": type_, "version": 2, "kdf": kdf, "iterations": it,
+                "sel": blob[12:28], "nonce": blob[28:40], "aad": blob[:TAILLE_ENTETE_V2], "debut": TAILLE_ENTETE_V2}
+    raise ValueError("format elephantAI plus récent que cette version : mets à jour elephantAI")
+
+
+def chiffrer(data: bytes, phrase: str, type_: str = "M") -> bytes:
+    """Format v2 : sel et nonce neufs à chaque appel ; l'en-tête complet est authentifié (AAD)."""
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     sel, n = secrets.token_bytes(16), secrets.token_bytes(12)
-    return MAGIC + sel + n + AESGCM(_cle(phrase, sel)).encrypt(n, data, None)
+    entete = magic(type_, 2) + bytes([KDF_PBKDF2_SHA256]) + ITERATIONS.to_bytes(4, "big") + sel + n
+    return entete + AESGCM(_cle(phrase, sel, ITERATIONS)).encrypt(n, data, entete)
 
 
-def dechiffrer(blob: bytes, phrase: str) -> bytes:
+def dechiffrer(blob: bytes, phrase: str, type_: str | None = None) -> bytes:
+    """Lit les formats v1 (historique) et v2. `type_` ("M" ou "D") restreint le type attendu."""
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-    if not blob.startswith(MAGIC):
-        raise ValueError("ce fichier n'est pas un Cortex elephantAI")
-    o = len(MAGIC)
+    e = lire_entete(blob)
+    if type_ and e["type"] != type_:
+        raise ValueError("ce fichier n'est pas un Cortex elephantAI" if type_ == "M" else "ce fichier n'est pas un correctif de Cortex elephantAI")
     try:
-        data = AESGCM(_cle(phrase, blob[o:o + 16])).decrypt(blob[o + 16:o + 28], blob[o + 28:], None)
+        data = AESGCM(_cle(phrase, e["sel"], e["iterations"])).decrypt(e["nonce"], blob[e["debut"]:], e["aad"])
     except Exception as exc:
         raise ValueError("phrase incorrecte ou fichier abîmé") from exc
     return gzip.decompress(data) if data[:2] == b"\x1f\x8b" else data

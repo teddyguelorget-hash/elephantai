@@ -15,3 +15,7 @@ L'import d'exports officiels et le copier-coller ne posent pas ce problème : c'
 ## Statut
 
 Rien ne part sans un clic de validation de l'utilisateur. Ce module n'est pas un engagement de compatibilité, ni une invitation à contourner les protections des sites.
+
+## Réseau
+
+L'appli elle-même n'ouvre aucune connexion vers les sites d'IA : les pages sont ouvertes dans le navigateur de l'utilisateur et l'extension agit sur la page déjà ouverte, après validation. L'adaptateur UIA (`web/uia-adapter.js`) ne fonctionne qu'en **mode local** (`http://127.0.0.1:PORT`) avec la CSP publiée : le mode « bot distant » (`https://…`) est bloqué par `connect-src`. Pour l'activer dans TA copie, ajoute l'origine exacte de ton bot à `connect-src` dans `web/index.html` et à l'inventaire de `tests/v4/test-securite.mjs`.

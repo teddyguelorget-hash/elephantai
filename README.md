@@ -11,10 +11,10 @@ La version 4.0.0 est la **première base publique** du projet : elle est livrée
 - **Aide intégrée hors ligne** : bouton « ? » disponible dès l'installation, avant toute base ou connexion. Barre de recherche intelligente (plus de 90 fiches en français : installation, premier lancement, Google Takeout, export de chaque IA, stockage, confidentialité, dépannage…), tolérante aux fautes de frappe et à la dictée vocale du clavier. Aucun serveur, aucune API.
 - **Guide d'export pas à pas** pour chaque IA, avec ce qu'il faut faire quand un service ne propose pas d'export (copier-coller).
 - **Importateur local** : fichiers `.zip`, `.json`, `.html`, `.csv`, `.txt`/`.md`, ou texte collé. Formats reconnus : Google Takeout « Mon activité » Gemini (JSON et HTML), ChatGPT, Claude, Grok, DeepSeek, Perplexity, Mistral, Copilot (CSV), plus un lecteur générique pour les JSON inconnus.
-- **Base chiffrée** : SQLite + recherche plein texte FTS5, compressée puis chiffrée en AES-256-GCM (clé dérivée de ta phrase secrète, PBKDF2-SHA256, 600 000 itérations). La phrase n'est jamais enregistrée.
+- **Base chiffrée** : SQLite + recherche plein texte FTS5, compressée puis chiffrée en AES-256-GCM (clé dérivée de ta phrase secrète, PBKDF2-SHA256, 600 000 itérations ; sel et nonce aléatoires neufs à chaque enregistrement ; en-tête versionné `ELEAIM2` authentifié, prêt pour une migration future du KDF ; les bases `ELEAIM1` existantes restent lisibles). La phrase n'est jamais enregistrée ni journalisée.
 - **Ajout sans doublon** : tu peux réimporter un export plus récent, seuls les nouveaux messages sont ajoutés.
 - **Sauvegarde** : « Exporter ma base chiffrée » (Réglages) produit un fichier chiffré que tu ranges où tu veux (carte SD, clé USB, ton propre cloud).
-- **Zéro connexion sortante par défaut** : le cœur de l'appli (import, index, recherche, aide) ne contient aucun code réseau.
+- **Zéro connexion sortante par défaut, vérifiable** : le cœur de l'appli (import, index, recherche, aide) ne contient aucun code réseau. Les seules connexions possibles sont listées et justifiées une par une dans `tests/v4/test-securite.mjs` (le test échoue si une nouvelle apparaît) et bornées par la CSP de `web/index.html` : l'appli elle-même, `127.0.0.1` (serveur local PC) et, **seulement si tu colles un lien Google Drive**, le téléchargement de TON fichier chiffré. Sur Android, la permission INTERNET sert uniquement à ce téléchargement à la demande.
 - **Module « conférence multi-IA » (expérimental)**, facultatif, séparé et **désactivé par défaut** (Réglages). Il n'envoie jamais rien sans un clic de validation de ta part. Voir ci-dessous.
 
 ## Ce que la v4 ne fait PAS (volontairement)
@@ -26,10 +26,22 @@ La version 4.0.0 est la **première base publique** du projet : elle est livrée
 
 ## Installation rapide
 
+Tous les binaires officiels sont dans les **[Releases GitHub](https://github.com/teddyguelorget-hash/elephantai/releases)** ([v4.0.0](https://github.com/teddyguelorget-hash/elephantai/releases/tag/v4.0.0)), avec un fichier `SHA256SUMS.txt`.
+
 ### Android
-1. Récupère `elephantAI-v4.0.0-debug.apk` (ou construis-le : `./construire.sh apk`, voir `docs/ANDROID-CLE-DE-SIGNATURE.md`).
+1. Télécharge `elephantAI-v4.0.0-release.apk` depuis la [Release v4.0.0](https://github.com/teddyguelorget-hash/elephantai/releases/tag/v4.0.0) (build **release**, signé par l'auteur, non débogable).
 2. Autorise l'installation depuis cette source, installe, ouvre « elephantAI v4 » (identifiant `org.elephantai.v4`).
 3. Touche « ? » pour l'aide, puis « Créer ou compléter ma base ».
+
+Si tu avais installé l'ancien APK « debug », désinstalle-le d'abord (exporte ta base avant : Réglages → « Exporter ma base chiffrée ») : Android refuse de remplacer une appli signée par une autre clé.
+
+### Vérifier ce que tu as téléchargé
+- Empreintes : `sha256sum -c SHA256SUMS.txt` (Linux/macOS) ou `Get-FileHash <fichier> -Algorithm SHA256` (Windows PowerShell).
+- Signature de l'APK : `apksigner verify --print-certs elephantAI-v4.0.0-release.apk` doit afficher le certificat **CN=Teddy Guelorget** avec l'empreinte SHA-256 :
+  ```
+  A4:EB:DF:45:78:61:DF:3B:14:77:BF:51:81:82:11:58:49:F4:35:E3:F1:FD:4F:BC:91:FB:19:4E:6F:D3:97:4C
+  ```
+  Toute autre empreinte = APK non officiel : ne l'installe pas. Détails : `docs/ANDROID-CLE-DE-SIGNATURE.md`.
 
 ### Linux / macOS (navigateur)
 Python 3.10+ requis, aucune dépendance à installer :
@@ -38,8 +50,13 @@ Python 3.10+ requis, aucune dépendance à installer :
 ```
 L'appli s'ouvre dans ton navigateur sur `http://127.0.0.1:<port>` (serveur local uniquement). Données dans `./donnees-locales/` (ou `$ELEPHANTAI_V4_PC`).
 
+Ou, sans Python : l'exécutable Linux autonome `elephantai-v4`, le paquet `elephantai-v4_4.0.0_amd64.deb` ou l'archive `elephantai-v4.0.0-linux-web.tar.gz` de la Release.
+
 ### Windows
-`python windows\src\elephantai_pc.py` (Python 3.10+), ou le paquet construit par `windows/build.sh`.
+`elephantai-v4.exe` ou `elephantAI-v4.0.0-windows-portable.zip` depuis la Release (non signés Authenticode : Windows SmartScreen affiche un avertissement, vérifie l'empreinte SHA-256), ou `python windows\src\elephantai_pc.py` (Python 3.10+).
+
+### Chromebook
+Le `.deb` dans l'environnement Linux du Chromebook (conseillé), ou l'APK.
 
 ## Récupérer tes conversations
 
@@ -77,11 +94,15 @@ Fichiers concernés : `web/conference.js`, `extension/` (voir `docs/EXPERIMENTAL
 ## Pour les développeurs
 
 - Structure : `web/` (appli), `android/` (Capacitor), `windows/src/elephantai_pc.py` (serveur local PC), `core/` + `compiler.py` (outils Python), `extension/` (module conférence, expérimental), `docs/ARCHITECTURE.md`.
-- Tests : `node tests/v4/test-import-aide.mjs` (sans navigateur), `tests/lancer-tous-les-tests.sh` (navigateurs réels si le banc est installé : `outils/installer_banc_tests.sh`).
+- Tests : `node tests/v4/test-import-aide.mjs` et `node tests/v4/test-securite.mjs` (sans navigateur ; chiffrement, journaux, inventaire réseau, CSP, permissions Android), `tests/lancer-tous-les-tests.sh` (navigateurs réels si le banc est installé : `outils/installer_banc_tests.sh`).
 - Exemples d'exports **fictifs** pour chaque format : `tests/data/exports-exemples/`.
 - Base de démo fictive : `DEMO/cortex-demo/` (phrase publique dans `PHRASE-DEMO.txt`).
 - Scan de secrets : `python3 outils/scanner_secrets.py` (et `gitleaks detect --no-git --source .`).
 - Ne versionne jamais de données personnelles : `.gitignore` exclut bases, index, exports et clés.
+
+## Sécurité
+
+Signale une faille **en privé** via [GitHub Security Advisories](https://github.com/teddyguelorget-hash/elephantai/security/advisories/new), pas dans une issue publique. Voir [`SECURITY.md`](SECURITY.md).
 
 ## Auteur
 
@@ -92,6 +113,6 @@ Fichiers concernés : `web/conference.js`, `extension/` (voir `docs/EXPERIMENTAL
 - **Gratuit, AGPL-3.0-only** — voir [`LICENSE`](LICENSE). Tu peux utiliser, modifier et redistribuer elephantAI, y compris commercialement, à condition de publier ton code source complet sous AGPL si tu distribues ta version ou si tu l'offres comme service accessible par réseau.
 - **Licence commerciale** — si tu veux intégrer elephantAI dans un produit fermé, voir [`COMMERCIAL.md`](COMMERCIAL.md).
 - **Contribuer** — voir [`CONTRIBUTING.md`](CONTRIBUTING.md) et [`CLA.md`](CLA.md) (projet de texte, en cours de relecture juridique).
-- **Attributions et marques** — voir [`NOTICE`](NOTICE) et [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md). Le nom et le logo « elephantAI » ne sont pas couverts par la licence du code.
+- **Attributions et marques** — voir [`NOTICE`](NOTICE), [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) et [`licences/`](licences/) (texte Apache-2.0 des bibliothèques AndroidX intégrées à l'APK, joint aussi aux binaires). Le nom et le logo « elephantAI » ne sont pas couverts par la licence du code.
 
 Les données que tu importes et ta base Cortex t'appartiennent : la licence ne concerne que le code du logiciel.

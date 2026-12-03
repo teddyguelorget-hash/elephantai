@@ -56,19 +56,36 @@ function idb() { return new Promise((ok, ko) => { const r = indexedDB.open("elep
 async function idbGet(k) { const d = await idb(); return new Promise((ok) => { const t = d.transaction("f").objectStore("f").get(k); t.onsuccess = () => ok(t.result || null); t.onerror = () => ok(null); }); }
 async function idbPut(k, v) { const d = await idb(); return new Promise((ok, ko) => { const t = d.transaction("f", "readwrite"); t.objectStore("f").put(v, k); t.oncomplete = ok; t.onerror = () => ko(t.error); }); }
 
-// ------------------------------------------------------------------ chiffrement (format ELEAIM1, identique au compilateur)
-const MAGIC = "ELEAIM1";
-function estCortex(buf) { return buf && buf.byteLength > 40 && new TextDecoder().decode(new Uint8Array(buf, 0, 7)) === MAGIC; }
-async function cleDe(phrase, sel) {
+// ------------------------------------------------------------------ chiffrement (identique à core/eai2.py ; voir docs/ARCHITECTURE.md)
+// v1 (lecture seule) : "ELEAIM1" | sel 16 | nonce 12 | AES-256-GCM            (PBKDF2-SHA256 600 000 implicite)
+// v2 (écrit)         : "ELEAIM2" | kdf 1 o | itérations u32 BE | sel 16 | nonce 12 | AES-256-GCM, AAD = les 40 octets d'en-tête
+// Type "D" (ELEAID1/ELEAID2) = correctif de Cortex, même schéma. Sel et nonce neufs à chaque chiffrement. La phrase n'est jamais journalisée.
+const MAGIC = "ELEAIM2", KDF_PBKDF2_SHA256 = 1, ITERATIONS = 600000, ITER_MIN = 600000, ITER_MAX = 10000000, ENTETE_V2 = 40;
+function enteteDe(buf) {
+  if (!buf || buf.byteLength < 7 + 16 + 12 + 16) return null;
+  const u = new Uint8Array(buf), m = new TextDecoder().decode(u.subarray(0, 7));
+  if (!/^ELEAI[MD][12]$/.test(m)) return null;
+  const type = m[5], version = +m[6];
+  if (version === 1) return { type, version, iterations: ITERATIONS, sel: u.slice(7, 23), iv: u.slice(23, 35), aad: null, debut: 35 };
+  if (u.byteLength < ENTETE_V2 + 16) return null;
+  const it = new DataView(u.buffer, u.byteOffset + 8, 4).getUint32(0, false);
+  return { type, version, kdf: u[7], iterations: it, sel: u.slice(12, 28), iv: u.slice(28, 40), aad: u.slice(0, ENTETE_V2), debut: ENTETE_V2 };
+}
+function estCortex(buf) { const e = enteteDe(buf); return !!e && e.type === "M"; }
+async function cleDe(phrase, sel, iterations = ITERATIONS) {
   const b = await crypto.subtle.importKey("raw", new TextEncoder().encode(normPhrase(phrase)), "PBKDF2", false, ["deriveKey"]);
-  return crypto.subtle.deriveKey({ name: "PBKDF2", salt: sel, iterations: 600000, hash: "SHA-256" }, b, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt: sel, iterations, hash: "SHA-256" }, b, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 }
 async function dechiffrer(buf, phrase) {
-  const u = new Uint8Array(buf);
-  const cle = await cleDe(phrase, u.slice(7, 23));
+  const e = enteteDe(buf);
+  if (!e) throw new Error("Ce fichier n'est pas un fichier elephantAI (ou il est d'une version plus récente : mets l'appli à jour).");
+  if (e.version === 2 && e.kdf !== KDF_PBKDF2_SHA256) throw new Error("Format de clé inconnu : mets elephantAI à jour pour ouvrir ce fichier.");
+  if (e.iterations < ITER_MIN || e.iterations > ITER_MAX) throw new Error("En-tête refusé (nombre d'itérations hors limites). Rien n'a été modifié.");
+  const u = new Uint8Array(buf), cle = await cleDe(phrase, e.sel, e.iterations);
+  const algo = e.aad ? { name: "AES-GCM", iv: e.iv, additionalData: e.aad } : { name: "AES-GCM", iv: e.iv };
   let clair;
-  try { clair = await crypto.subtle.decrypt({ name: "AES-GCM", iv: u.slice(23, 35) }, cle, u.slice(35)); }
-  catch (e) { throw new Error("Phrase incorrecte (ou fichier abîmé). Rien n'a été modifié."); }
+  try { clair = await crypto.subtle.decrypt(algo, cle, u.slice(e.debut)); }
+  catch (x) { throw new Error("Phrase incorrecte (ou fichier abîmé). Rien n'a été modifié."); }
   const h = new Uint8Array(clair, 0, 2);
   if (h[0] === 0x1f && h[1] === 0x8b) clair = await new Response(new Blob([clair]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
   return clair;
@@ -76,9 +93,12 @@ async function dechiffrer(buf, phrase) {
 async function chiffrer(octets, phrase) {
   const gz = await new Response(new Blob([octets]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
   const sel = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await cleDe(phrase, sel), gz);
-  const out = new Uint8Array(7 + 16 + 12 + ct.byteLength);
-  out.set(new TextEncoder().encode(MAGIC), 0); out.set(sel, 7); out.set(iv, 23); out.set(new Uint8Array(ct), 35);
+  const entete = new Uint8Array(ENTETE_V2);
+  entete.set(new TextEncoder().encode(MAGIC), 0); entete[7] = KDF_PBKDF2_SHA256; new DataView(entete.buffer).setUint32(8, ITERATIONS, false);
+  entete.set(sel, 12); entete.set(iv, 28);
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: entete }, await cleDe(phrase, sel, ITERATIONS), gz);
+  const out = new Uint8Array(ENTETE_V2 + ct.byteLength);
+  out.set(entete, 0); out.set(new Uint8Array(ct), ENTETE_V2);
   return out.buffer;
 }
 async function sha256hex(buf) { const h = await crypto.subtle.digest("SHA-256", buf); return Array.from(new Uint8Array(h)).map((b) => b.toString(16).padStart(2, "0")).join(""); }
@@ -172,7 +192,7 @@ async function ouvrir(phrase) {
   const fin = Ameliorations.chrono("ouverture-cortex");
   const buf = await obtenirBlob();
   if (!buf) throw new Error("Aucune Cortex à ouvrir sur cet appareil.");
-  if (!estCortex(buf)) throw new Error("Ce fichier n'est pas une Cortex elephantAI v2.");
+  if (!estCortex(buf)) throw new Error("Ce fichier n'est pas une Cortex elephantAI.");
   const clair = await dechiffrer(buf, phrase);
   const d = new SQL.Database(new Uint8Array(clair));
   const v = d.exec("SELECT valeur FROM info WHERE cle='version_schema'");

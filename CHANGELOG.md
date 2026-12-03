@@ -1,5 +1,20 @@
 # Journal des versions — elephantAI
 
+## 4.0.0 — Release du 3 décembre 2026 (binaires signés)
+Compléments ajoutés avant la publication des binaires (tag `v4.0.0`), après une relecture externe du dépôt :
+- **APK release signé** (non débogable, schémas v1+v2+v3, certificat CN=Teddy Guelorget, SHA-256
+  `A4:EB:DF:45:78:61:DF:3B:14:77:BF:51:81:82:11:58:49:F4:35:E3:F1:FD:4F:BC:91:FB:19:4E:6F:D3:97:4C`) à la place de l'APK debug ;
+  `android/construire-apk.sh` sait produire un release signé (`EAI_KEYSTORE`, `EAI_KEYSTORE_MDP_FICHIER`), clé toujours hors dépôt.
+- **Chiffrement — en-tête versionné `ELEAIM2`** : identifiant de KDF + nombre d'itérations dans l'en-tête, en-tête authentifié (AAD AES-GCM),
+  refus des en-têtes affaiblis (< 600 000 itérations) ou inconnus. Les fichiers `ELEAIM1` / `ELEAID1` existants restent lisibles.
+  Correctifs de Cortex : `ELEAID2`. (Audit : sel 16 o et nonce 12 o étaient déjà aléatoires à chaque chiffrement ; aucune phrase dans les journaux.)
+- **« Zéro réseau » vérifiable** : `tests/v4/test-securite.mjs` (inventaire exact et justifié des appels réseau, journaux sans phrase,
+  CSP, permissions Android) ; CSP resserrée (`connect-src` sans joker `https:`, `img-src` sans `https:`, `object-src 'none'`) ;
+  permission Android INTERNET justifiée (import par lien Drive à la demande). Le mode « bot distant » de l'adaptateur UIA
+  (module expérimental) est désormais bloqué par la CSP (voir `docs/EXPERIMENTAL.md`).
+- Serveur PC : la vérification « déjà lancé ? » n'accepte plus qu'une adresse `http://127.0.0.1:PORT/`.
+- `SECURITY.md` (signalement privé via GitHub Security Advisories), `licences/Apache-2.0.txt` (AndroidX), workflow de tests GitHub Actions.
+
 ## 4.0.0 — 3 décembre 2026 — PREMIÈRE BASE PUBLIQUE
 La v4 est la première version destinée à être publiée. Elle reprend la v3.0.1 (recherche locale, Cortex chiffrée, conférence multi-IA)
 en édition **vierge** (aucune donnée personnelle, aucun identifiant, aucun chemin privé) et ajoute :

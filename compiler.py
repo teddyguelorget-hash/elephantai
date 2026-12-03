@@ -211,7 +211,7 @@ def main(argv=None) -> int:
     version = datetime.now(PARIS).strftime("%Y%m%dT%H%M%S")
     manifeste = {"application": "elephantAI v2", "version": version, "fabrique_le": r["fabrique_le"], "fuseau": "Europe/Paris",
                  "fichier": eai2.NOM_CORTEX, "taille": len(blob), "sha256": eai2.sha256(blob),
-                 "format": "ELEAIM1 (sel16|nonce12|AES-256-GCM, PBKDF2-SHA256 600000) + gzip + SQLite FTS5",
+                 "format": "ELEAIM2 (kdf1|iter32|sel16|nonce12|AES-256-GCM+AAD, PBKDF2-SHA256 600000) + gzip + SQLite FTS5",
                  "nb_messages": r["nb_messages"], "nb_conversations": r["nb_conversations"], "par_ia": r["par_ia"],
                  "duree_compilation_s": round((datetime.now() - t0).total_seconds(), 1)}
     r["sauvegarde"] = sauvegarder_publie()

@@ -75,11 +75,11 @@ ok("info : version_schema 2.0 (lisible par l'appli)", d.exec("SELECT valeur FROM
 ok("termes (suggestions) remplis", d.exec("SELECT count(*) FROM termes")[0].values[0][0] > 20);
 // ---------------------------------------------------------------- 4. chiffrement : JS (appli) ↔ Python (compilateur)
 const app = fs.readFileSync(W + "/app.js", "utf8");
-const bloc = app.slice(app.indexOf('const MAGIC = "ELEAIM1";'), app.indexOf("async function sha256hex"));
+const bloc = app.slice(app.indexOf('const MAGIC = "ELEAIM2"'), app.indexOf("async function sha256hex"));
 const crypt = new Function("normPhrase", bloc + "; return { chiffrer, dechiffrer, estCortex };")((p) => String(p || "").trim().normalize("NFC").replace(/[\u2019\u2018\u02bc]/g, "'"));
 const PH = "phrase de test jetable 123";
 const enc = await crypt.chiffrer(d.export(), PH);
-ok("chiffrement : en-tête ELEAIM1", crypt.estCortex(enc));
+ok("chiffrement : en-tête ELEAIM2 (format versionné)", crypt.estCortex(enc) && new TextDecoder().decode(new Uint8Array(enc, 0, 7)) === "ELEAIM2");
 const back = new SQL.Database(new Uint8Array(await crypt.dechiffrer(enc, PH)));
 ok("déchiffrement JS : même nombre de messages", back.exec("SELECT count(*) FROM messages")[0].values[0][0] === nb()[1]); back.close();
 let refus = false; try { await crypt.dechiffrer(enc, "mauvaise phrase"); } catch (e) { refus = /Phrase incorrecte/.test(e.message); }

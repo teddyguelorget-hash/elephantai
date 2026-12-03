@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (c) 2025-2026 Teddy Guelorget
-# Construit un APK DEBUG (signé avec la clé debug Android de TA machine, ~/.android/debug.keystore, créée automatiquement par Gradle).
-# Aucune clé de publication n'est fournie ni attendue dans ce dépôt. Pour publier un jour : génère TA clé (voir DOCS/ANDROID-CLE-DE-SIGNATURE.md), hors dépôt.
+# Construit un APK Android.
+#   - RELEASE signé (publication) si EAI_KEYSTORE est défini : EAI_KEYSTORE=/chemin/hors-depot/ma-cle.jks EAI_KEYSTORE_MDP_FICHIER=/chemin/mot-de-passe.txt
+#     [EAI_KEY_ALIAS=elephantai]. Build release (non débogable), zipalign puis apksigner (schémas v2+v3), puis apksigner verify.
+#   - sinon DEBUG (clé debug Android de TA machine, ~/.android/debug.keystore) : pour tester seulement.
+# Aucune clé n'est fournie ni attendue dans ce dépôt ; le mot de passe est lu depuis un fichier, jamais affiché (voir docs/ANDROID-CLE-DE-SIGNATURE.md).
 # Usage : android/construire-apk.sh <dossier-web> <sortie.apk> [complete|vierge]
 #   <dossier-web> : web/ ; JAVA_HOME (JDK 17 ou 21) et ANDROID_HOME (SDK Android, platform + build-tools) doivent être définis.
 #   EAI_APPID=fr.exemple.monappli : identifiant d'appli à toi (recommandé : pour ne pas écraser une appli installée d'un autre développeur).
@@ -26,6 +29,19 @@ if [ "$APPID" != "org.elephantai.v4" ]; then
 fi
 sed -i "s/versionName \"[^\"]*\"/versionName \"$VN\"/" "$T/android/app/build.gradle"
 cd "$T" && npm install --no-audit --no-fund --silent && npx cap sync android >/dev/null
-cd "$T/android" && ./gradlew assembleDebug --no-daemon -q
-cp "$T/android/app/build/outputs/apk/debug/app-debug.apk" "$OUT"
+if [ -n "${EAI_KEYSTORE:-}" ]; then
+  : "${EAI_KEYSTORE_MDP_FICHIER:?définis EAI_KEYSTORE_MDP_FICHIER (fichier contenant le mot de passe du keystore)}"
+  BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+  cd "$T/android" && ./gradlew assembleRelease --no-daemon -q
+  NS="$T/android/app/build/outputs/apk/release/app-release-unsigned.apk"
+  "$BT/zipalign" -f -p 4 "$NS" "$T/aligne.apk"
+  "$BT/apksigner" sign --ks "$EAI_KEYSTORE" --ks-key-alias "${EAI_KEY_ALIAS:-elephantai}" --ks-pass "file:$EAI_KEYSTORE_MDP_FICHIER" \
+    --key-pass "file:$EAI_KEYSTORE_MDP_FICHIER" --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out "$OUT" "$T/aligne.apk"
+  "$BT/apksigner" verify --verbose "$OUT" | grep -E "^Verifies|Verified using v[123]" || true
+  "$BT/apksigner" verify "$OUT"
+  rm -f "$OUT.idsig"
+else
+  cd "$T/android" && ./gradlew assembleDebug --no-daemon -q
+  cp "$T/android/app/build/outputs/apk/debug/app-debug.apk" "$OUT"
+fi
 echo "APK : $OUT $(du -h "$OUT" | cut -f1)"

@@ -30,7 +30,7 @@ from pathlib import Path
 
 NOM_CORTEX = "cortex.sqlite.gz.enc"
 NOM_MANIFESTE = "manifeste.json"
-MAGIC = b"ELEAIM1"
+MAGIC = (b"ELEAIM2", b"ELEAIM1")  # en-têtes de Cortex acceptés : v2 (écrit depuis la 4.0.0) et v1 (anciens fichiers)
 VERSION = "4.0.0"
 ID_SUR = re.compile(r"^[A-Za-z0-9._-]{1,120}$")
 MAX_CORPS = 8 * 1024 * 1024
@@ -124,7 +124,7 @@ def garder_precedent() -> None:
 def installer(blob: bytes, man: dict) -> None:
     import hashlib
     if not blob.startswith(MAGIC):
-        raise ValueError("ce fichier n'est pas une Cortex elephantAI v2")
+        raise ValueError("ce fichier n'est pas une Cortex elephantAI")
     if man.get("sha256") and hashlib.sha256(blob).hexdigest() != man["sha256"]:
         raise ValueError("fichier différent du manifeste (copie Drive pas finie ?) : ancienne Cortex gardée")
     garder_precedent()
@@ -335,6 +335,8 @@ def main(argv=None) -> int:
         try:
             import urllib.request
             u = ancienne.read_text(encoding="utf-8").strip()
+            if not re.fullmatch(r"http://127\.0\.0\.1:\d{1,5}/", u):  # seule adresse admise : ce PC (jamais une adresse externe)
+                raise ValueError("adresse non locale ignorée")
             with urllib.request.urlopen(u + "api/etat", timeout=2) as r:
                 if json.loads(r.read()).get("plateforme") == "pc":
                     if not a.sans_navigateur:
