@@ -114,6 +114,20 @@ d, fab = cortex_delta.lire_cortex(Path(p), "x"); print(json.dumps({"d": {f"{k[0]
   ok("cortex_delta.py : la Cortex déchiffrée est lue EN MÉMOIRE (sqlite3 deserialize), sans aucun fichier temporaire", cdj.d["claude/c1"] === 1 && cdj.fab === "2026-12-03T10:00:00", cd);
   ok("textes : le bouton de Réglages porte le nom cité par la confirmation (« Revenir à la base précédente »)", /id="rRevenir"[^>]*>Revenir à la base précédente</.test(fs.readFileSync(W + "/index.html", "utf8")) && /« Revenir à la base précédente »/.test(app));
   ok("liens externes : ouverts avec noopener ET noreferrer (revue Claude)", /window\.open\(u, "_blank", "noopener,noreferrer"\)/.test(app));
+  // ---------------------------------------------------------------- 5b. outils/comparer_apk.py (vérifier qu'un APK publié = le source)
+  const ca = JSON.parse(execFileSync("python3", ["-c", `import sys, zipfile, subprocess, json
+d = sys.argv[2]
+def z(nom, entrees):
+    with zipfile.ZipFile(d + "/" + nom, "w", zipfile.ZIP_DEFLATED) as f:
+        for n, v in entrees.items(): f.writestr(n, v)
+base = {"classes.dex": b"dex", "assets/public/app.js": b"js", "META-INF/androidx.core.version": b"1"}
+z("publie.apk", {**base, "META-INF/CLE.SF": b"sig", "META-INF/CLE.RSA": b"rsa", "META-INF/MANIFEST.MF": b"mf"})
+z("refait.apk", base); z("trafique.apk", {**base, "assets/public/app.js": b"js!"})
+r = lambda b: subprocess.run([sys.executable, sys.argv[1] + "/outils/comparer_apk.py", d + "/publie.apk", d + "/" + b], capture_output=True, text=True).returncode
+print(json.dumps({"meme": r("refait.apk"), "trafique": r("trafique.apk")}))`, R, tmp], { encoding: "utf8" }));
+  ok("comparer_apk.py : APK publié (avec signature v1) = APK reconstruit non signé → même contenu (code 0)", ca.meme === 0, JSON.stringify(ca));
+  ok("comparer_apk.py : un seul fichier modifié dans l'APK → différence détectée (code 1)", ca.trafique === 1, JSON.stringify(ca));
+  ok("construire-apk.sh : EAI_APK_NON_SIGNE=1 produit le release non signé à comparer (documenté)", /EAI_APK_NON_SIGNE:-0\}" = 1 \]/.test(fs.readFileSync(R + "/android/construire-apk.sh", "utf8")) && /EAI_APK_NON_SIGNE=1/.test(fs.readFileSync(R + "/docs/CONSTRUIRE-ET-VERIFIER.md", "utf8")));
   // ---------------------------------------------------------------- 6. version et docs
   const [VN, VC] = fs.readFileSync(R + "/VERSION", "utf8").split("\n");
   ok("version : VERSION = 4.0.4 / versionCode 43, propagée (config.js, build.gradle)", VN === "4.0.4" && VC === "43" && require(W + "/config.js").version === VN && /versionCode 43\b/.test(fs.readFileSync(R + "/android/source/android/app/build.gradle", "utf8")));

@@ -24,7 +24,7 @@ Version de **finition** après les relectures de la 4.0.3. Installation par-dess
 - Tests : `tests/v4/test-v404.mjs`, `tests/v3/test-v404-ui.mjs` ; la suite complète tourne avec `tests/lancer-tous-les-tests.sh`.
 
 ## Pas encore fait (et pourquoi)
-- **APK reproductible octet pour octet** : non atteint (voir `docs/CONSTRUIRE-ET-VERIFIER.md`, section 4.0.4) ; l'archive web, elle, est reproductible et vérifiable.
+- **APK reproductible par un tiers** : pas encore prouvé. Mesuré chez nous : deux constructions dans deux dossiers différents donnent le **même APK non signé, octet pour octet**, et l'APK signé a le **même contenu** (hors fichiers de signature). Nouveau : `EAI_APK_NON_SIGNE=1 android/construire-apk.sh …` + `outils/comparer_apk.py` pour que n'importe qui compare l'APK publié à son propre build. Reste à le refaire sur une autre machine (`docs/CONSTRUIRE-ET-VERIFIER.md`). L'archive web, elle, est reproductible et vérifiable.
 - **Signature Authenticode** (Windows) : demande un certificat de signature de code acheté auprès d'une autorité (organisation ou individu vérifié) ; un certificat auto-signé n'apporterait rien face à SmartScreen. Les binaires Windows restent vérifiables par SHA-256 et par la signature GPG des sommes.
 - **`unsafe-inline` sur Android** : le pont Capacitor injecte son script en ligne dans la page ; PC et web n'en ont plus besoin.
 - **Corpus de fidélité sur de vrais exports** : l'outil d'anonymisation existe (`outils/anonymiser_export.py`) ; il faut des exports réels fournis par des utilisateurs volontaires.

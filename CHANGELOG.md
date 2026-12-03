@@ -12,7 +12,8 @@
 - **Docs** : FORMAT-CORTEX (kdf 2), ARCHITECTURE, MODELE-DE-MENACE, SECURITY, EXPERIMENTAL, README (FR/EN), THIRD-PARTY-NOTICES, `docs/NOTES-DE-VERSION-v4.0.4.md`.
 - Tests : `tests/v4/test-v404.mjs` (sans navigateur) et `tests/v3/test-v404-ui.mjs` (navigateur).
 - Version 4.0.4, Android versionCode 43.
-- **Pas encore fait** (raisons dans les notes de version) : APK reproductible octet pour octet, signature Authenticode des binaires Windows, `unsafe-inline` sur Android (imposé par Capacitor), corpus de fidélité sur de vrais exports, OCR/PDF, audit cryptographique externe.
+- **Vérifier un APK publié** : `EAI_APK_NON_SIGNE=1 android/construire-apk.sh` (release non signé) + `outils/comparer_apk.py` (même contenu, hors signature) ; mesuré : deux constructions → APK non signé identique octet pour octet, sur une machine.
+- **Pas encore fait** (raisons dans les notes de version) : APK reproductible vérifié sur une autre machine, signature Authenticode des binaires Windows, `unsafe-inline` sur Android (imposé par Capacitor), corpus de fidélité sur de vrais exports, OCR/PDF, audit cryptographique externe.
 
 ## 4.0.3 — 3 décembre 2026 — réponses aux relectures externes
 - **Premier lancement** : sans base, la barre de recherche, les filtres et les onglets vides sont cachés ; bouton « Essayer avec la base de démo » (conversations inventées, phrase publique, ouverte en mémoire seulement, export refusé).

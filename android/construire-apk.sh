@@ -4,6 +4,7 @@
 # Construit un APK Android.
 #   - RELEASE signé (publication) si EAI_KEYSTORE est défini : EAI_KEYSTORE=/chemin/hors-depot/ma-cle.jks EAI_KEYSTORE_MDP_FICHIER=/chemin/mot-de-passe.txt
 #     [EAI_KEY_ALIAS=elephantai] (keystore PKCS12 : mot de passe de la clé = celui du keystore). Build release (non débogable), zipalign puis apksigner (schémas v2+v3), puis apksigner verify.
+#   - EAI_APK_NON_SIGNE=1 : release NON signé, pour comparer son contenu à l'APK publié (outils/comparer_apk.py, docs/CONSTRUIRE-ET-VERIFIER.md).
 #   - sinon DEBUG (clé debug Android de TA machine, ~/.android/debug.keystore) : pour tester seulement.
 # Aucune clé n'est fournie ni attendue dans ce dépôt ; le mot de passe est lu depuis un fichier, jamais affiché (voir docs/ANDROID-CLE-DE-SIGNATURE.md).
 # Usage : android/construire-apk.sh <dossier-web> <sortie.apk> [complete|vierge]
@@ -42,6 +43,10 @@ if [ -n "${EAI_KEYSTORE:-}" ]; then
   "$BT/apksigner" verify --verbose "$OUT" | grep -E "^Verifies|Verified using v[123]" || true
   "$BT/apksigner" verify "$OUT"
   rm -f "$OUT.idsig"
+elif [ "${EAI_APK_NON_SIGNE:-0}" = 1 ]; then
+  # 4.0.4 : release NON signé, pour vérifier un APK publié : python3 outils/comparer_apk.py <publié.apk> <ce fichier>
+  cd "$T/android" && ./gradlew assembleRelease --no-daemon -q
+  cp "$T/android/app/build/outputs/apk/release/app-release-unsigned.apk" "$OUT"
 else
   cd "$T/android" && ./gradlew assembleDebug --no-daemon -q
   cp "$T/android/app/build/outputs/apk/debug/app-debug.apk" "$OUT"
