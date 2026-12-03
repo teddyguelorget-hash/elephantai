@@ -11,7 +11,7 @@
 - **Import ChatGPT** : branches alternatives gardées dans une conversation liée « ↳ branches alternatives » (rien perdu).
 - **Projet** : `GOVERNANCE.md` (ouverture par paliers, personne de confiance désignée) ; `docs/TUTO-ASSISTANT-IA.md` ; `outils/anonymiser_export.py` + test de fidélité ; NOTICE : cession écrite du logo en cours.
 - **Formats spécifiés** indépendamment du code (`docs/FORMAT-CORTEX.md`) avec **vecteurs de test publics** vérifiés en Python et en JavaScript.
-- **CI GitHub active** (`.github/workflows/tests.yml`), `requirements.txt` épinglé, **archive web reproductible** (`outils/construire_web_reproductible.py`), `.zenodo.json` (licence `agpl-3.0-only`).
+- **CI GitHub prête** (`outils/ci/github-actions-tests.yml`, à copier dans `.github/workflows/` avec un jeton ayant le droit « workflow » : pas encore active), `requirements.txt` épinglé, **archive web reproductible** (`outils/construire_web_reproductible.py`), `.zenodo.json` (licence `agpl-3.0-only`).
 - **Docs** : modèle de menace, contrat du pont MCP, construire et vérifier, gouvernance, README anglais, ARCHITECTURE à jour ; textes de l'extension passés en v4.
 - Tests : `test-v403.mjs` (sans navigateur) et `test-v403-ui.mjs` (navigateur), compléments serveur et sécurité.
 - Rappel : la 4.0.2 **est publiée** (Release GitHub + Zenodo, DOI 10.5281/zenodo.24767700).

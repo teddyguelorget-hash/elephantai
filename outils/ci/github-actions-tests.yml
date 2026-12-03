@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-# elephantAI — intégration continue (4.0.3 : déplacé de outils/ci/ vers .github/workflows/ pour être réellement actif).
+# elephantAI — intégration continue, PRÊTE MAIS PAS ENCORE ACTIVE.
+# Pour l'activer : copier ce fichier en .github/workflows/tests.yml et le pousser avec un compte ou un jeton qui a le droit
+# « workflow » (GitHub refuse ce dossier aux applications OAuth sans ce droit : c'est ce qui a bloqué la 4.0.3).
 # Tests SANS navigateur (Node + Python) : importateur, chiffrement JS↔Python, aide, sécurité (inventaire réseau exact, CSP,
 # permissions Android), corrections 4.0.3, vecteurs publics du format, archive web reproductible, scan de secrets.
 # Les tests en vrai navigateur (Chrome 158 / Firefox 161, ~600 Mo à télécharger) restent locaux : outils/installer_banc_tests.sh

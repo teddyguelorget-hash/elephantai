@@ -8,7 +8,7 @@
 
 elephantAI gathers, in a single local database (a "Cortex"), the conversations you had with different AIs (Gemini, ChatGPT, Claude, Grok, Mistral, Perplexity, Copilot, DeepSeek…), from the **official exports** each service gives you or from a plain **copy-paste**. You can then search everything in milliseconds, without a connection.
 
-Latest published release: **4.0.2**. Version **4.0.3 is being prepared** in this code (built-in demo, safer import, CI, specified formats) — see [`CHANGELOG.md`](CHANGELOG.md).
+Latest release: **4.0.3** (calm first screen and guided tour, more faithful import, searches no longer stored in clear, specified formats) — see [`CHANGELOG.md`](CHANGELOG.md).
 
 ## What it does
 - **Local importer**: `.zip`, `.json`, `.html`, `.csv`, `.txt`/`.md` or pasted text; Google Takeout (Gemini), ChatGPT, Claude, Grok, DeepSeek, Perplexity, Mistral, Copilot, plus a generic JSON reader.
@@ -23,7 +23,7 @@ Binaries (Android APK signed release, Windows, Linux, `.deb`) are in [GitHub Rel
 
 ## For developers
 - Architecture: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). **File formats, specified independently of the code, with public test vectors**: [`docs/FORMAT-CORTEX.md`](docs/FORMAT-CORTEX.md). Threat model: [`docs/MODELE-DE-MENACE.md`](docs/MODELE-DE-MENACE.md). Read-only MCP bridge: [`docs/API-MCP.md`](docs/API-MCP.md). Rebuild and verify: [`docs/CONSTRUIRE-ET-VERIFIER.md`](docs/CONSTRUIRE-ET-VERIFIER.md).
-- Tests: `node tests/v4/test-import-aide.mjs`, `node tests/v4/test-securite.mjs`, `node tests/v4/test-v403.mjs` (no browser; also run by GitHub CI) and `tests/lancer-tous-les-tests.sh` (real Chromium and Firefox).
+- Tests: `node tests/v4/test-import-aide.mjs`, `node tests/v4/test-securite.mjs`, `node tests/v4/test-v403.mjs` (no browser; a GitHub CI workflow is ready in `outils/ci/`, not yet active) and `tests/lancer-tous-les-tests.sh` (real Chromium and Firefox).
 - Python dependency pinned in `requirements.txt`. Reproducible web archive: `python3 outils/construire_web_reproductible.py`.
 
 ## Contributing and governance

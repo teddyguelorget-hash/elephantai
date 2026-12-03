@@ -23,7 +23,7 @@ Version de **finition** qui répond aux relectures externes du code : pas de nou
 
 ## Pour les développeurs et relecteurs
 - Formats spécifiés avec vecteurs de test : `docs/FORMAT-CORTEX.md`. Modèle de menace : `docs/MODELE-DE-MENACE.md`. Pont MCP : `docs/API-MCP.md`.
-- CI GitHub active ; `requirements.txt` épinglé ; archive web reproductible (`docs/CONSTRUIRE-ET-VERIFIER.md`).
+- CI GitHub prête (`outils/ci/github-actions-tests.yml`) mais pas encore active : GitHub demande le droit « workflow » pour publier ce fichier ; `requirements.txt` épinglé ; archive web reproductible (`docs/CONSTRUIRE-ET-VERIFIER.md`).
 - CSP sans `unsafe-eval` ; serveur PC : Origin limitée à l'appli ; routes v3 retirées.
 - Gouvernance et continuité : `GOVERNANCE.md` (ouverture par paliers, personne de confiance désignée). README anglais : `README.en.md`.
 - Corpus de test partageable : `outils/anonymiser_export.py` (garde structure, identifiants, dates, branches ; texte remplacé à longueur égale), testé sur les exemples.
