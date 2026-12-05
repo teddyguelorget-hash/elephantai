@@ -13,7 +13,7 @@ Tous les entiers sont **big-endian**. Les « octets » sont des octets bruts.
 |---:|---:|---|---|
 | 0 | 7 | magique | `ELEAIM2` (Cortex) ou `ELEAID2` (correctif) — ASCII |
 | 7 | 1 | kdf | `1` = PBKDF2-HMAC-SHA256 ; `2` = Argon2id (depuis 4.0.4) |
-| 8 | 4 | paramètres | kdf 1 : itérations, entier non signé, **600 000 à 10 000 000** ; kdf 2 : `t` (1 o, passes, **2 à 10**) \| `p` (1 o, voies, **1 à 4**) \| mémoire en Mio (u16, **19 à 1024**). Hors bornes : refus **avant** tout calcul |
+| 8 | 4 | paramètres | kdf 1 : itérations, entier non signé, **600 000 à 10 000 000** ; kdf 2 : `t` (1 o, passes, **2 à 10**) \| `p` (1 o, voies, **1 à 4**) \| mémoire en Mio (u16, **19 à 256**). Hors bornes : refus **avant** tout calcul |
 | 12 | 16 | sel | aléatoire, **neuf à chaque chiffrement** |
 | 28 | 12 | nonce | aléatoire, **neuf à chaque chiffrement** |
 | 40 | n | chiffré | AES-256-GCM, étiquette de 16 octets à la fin, **AAD = les 40 premiers octets** |

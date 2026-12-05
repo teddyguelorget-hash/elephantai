@@ -78,7 +78,7 @@ async function idbPut(k, v) { const d = await idb(); return new Promise((ok, ko)
 // Type "D" (ELEAID1/ELEAID2) = correctif de Cortex, même schéma. Sel et nonce neufs à chaque chiffrement. La phrase n'est jamais journalisée.
 const MAGIC = "ELEAIM2", KDF_PBKDF2_SHA256 = 1, KDF_ARGON2ID = 2, ITERATIONS = 600000, ITER_MIN = 600000, ITER_MAX = 10000000, ENTETE_V2 = 40;
 const ARGON2 = { t: 3, p: 1, mMio: 64 }; // RFC 9106 §4, 2e choix recommandé (64 Mio) : supportable par un téléphone
-const A2_BORNES = { t: [2, 10], p: [1, 4], mMio: [19, 1024] }; // hors bornes : refus AVANT tout calcul (en-tête affaibli ou démesuré)
+const A2_BORNES = { t: [2, 10], p: [1, 4], mMio: [19, 256] }; // hors bornes : refus AVANT tout calcul (en-tête affaibli ou démesuré). 4.0.4 : plafond 256 Mio (le fichier écrit par l'appli en demande 64) : un en-tête truqué ne peut pas saturer la mémoire d'un téléphone
 function enteteDe(buf) {
   if (!buf || buf.byteLength < 7 + 16 + 12 + 16) return null;
   const u = new Uint8Array(buf), m = new TextDecoder().decode(u.subarray(0, 7));
@@ -98,16 +98,35 @@ function verifierKdf(e) {
   if (e.kdf === KDF_ARGON2ID) { const a = e.argon2; if (!dansBornes(a.t, A2_BORNES.t) || !dansBornes(a.p, A2_BORNES.p) || !dansBornes(a.mMio, A2_BORNES.mMio)) throw new Error("En-tête refusé (paramètres Argon2id hors limites). Rien n'a été modifié."); return; }
   throw new Error("Format de clé inconnu : mets elephantAI à jour pour ouvrir ce fichier.");
 }
+// 4.0.4 : effacement des données sensibles (demandé par ChatGPT). effacer() met un tampon à zéro (Uint8Array.fill(0)) ; les mémoires WebAssembly
+// d'Argon2id sont remises à zéro dès le calcul fini (argon2idEffacant) ; effacerSensibles() (appelé au verrouillage) met à zéro tout tampon encore inscrit sur la liste. La bibliothèque hash-wasm reste NON modifiée.
+const _sensibles = [];
+function effacer(t) { try { if (t instanceof ArrayBuffer) t = new Uint8Array(t); if (t && typeof t.fill === "function" && !Object.isFrozen(t)) t.fill(0); } catch (x) {} }
+function effacerSensibles() { while (_sensibles.length) effacer(_sensibles.pop()); }
+async function argon2idEffacant(H, params) {
+  const inst = []; const orig = WebAssembly.instantiate;
+  WebAssembly.instantiate = function (...a) { const r = orig.apply(this, a); return Promise.resolve(r).then((x) => { const i = x && x.exports ? x : x && x.instance; if (i && i.exports && i.exports.memory) inst.push(i); return x; }); };
+  try { const r = await H.argon2id(params); return r instanceof Uint8Array ? r.slice() : r; } // copie : le résultat « binary » peut être une vue sur la mémoire WebAssembly, qu'on efface juste après
+  finally {
+    WebAssembly.instantiate = orig;
+    for (const i of inst) effacer(new Uint8Array(i.exports.memory.buffer)); // mémoire du calcul remise à zéro dès qu'il est fini (rien n'est gardé en vie jusqu'au verrouillage)
+  }
+}
 async function cleDe(phrase, sel, e = { kdf: KDF_PBKDF2_SHA256, iterations: ITERATIONS }) {
   const p = new TextEncoder().encode(normPhrase(phrase));
   if (e.kdf === KDF_ARGON2ID) {
     const H = globalThis.hashwasm;
     if (!H || !H.argon2id) throw new Error("Module Argon2id absent (web/argon2-wasm.js) : réinstalle elephantAI.");
-    const brut = await H.argon2id({ password: p, salt: sel, iterations: e.argon2.t, parallelism: e.argon2.p, memorySize: e.argon2.mMio * 1024, hashLength: 32, outputType: "binary" });
-    return crypto.subtle.importKey("raw", brut, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+    let brut;
+    try {
+      brut = await argon2idEffacant(H, { password: p, salt: sel, iterations: e.argon2.t, parallelism: e.argon2.p, memorySize: e.argon2.mMio * 1024, hashLength: 32, outputType: "binary" });
+      return await crypto.subtle.importKey("raw", brut, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+    } finally { effacer(p); if (brut) effacer(brut); } // 4.0.4 : ni la phrase en octets ni la clé brute ne restent en mémoire
   }
-  const b = await crypto.subtle.importKey("raw", p, "PBKDF2", false, ["deriveKey"]);
-  return crypto.subtle.deriveKey({ name: "PBKDF2", salt: sel, iterations: e.iterations, hash: "SHA-256" }, b, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  try {
+    const b = await crypto.subtle.importKey("raw", p, "PBKDF2", false, ["deriveKey"]);
+    return await crypto.subtle.deriveKey({ name: "PBKDF2", salt: sel, iterations: e.iterations, hash: "SHA-256" }, b, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  } finally { effacer(p); }
 }
 async function dechiffrer(buf, phrase) {
   const e = enteteDe(buf);
@@ -132,7 +151,7 @@ async function chiffrer(octets, phrase, kdf = KDF_ARGON2ID) {
   else dv.setUint32(8, ITERATIONS, false);
   entete.set(sel, 12); entete.set(iv, 28);
   const e = kdf === KDF_ARGON2ID ? { kdf, argon2: ARGON2 } : { kdf, iterations: ITERATIONS };
-  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: entete }, await cleDe(phrase, sel, e), gz);
+  let ct; try { ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: entete }, await cleDe(phrase, sel, e), gz); } finally { effacer(gz); }
   const out = new Uint8Array(ENTETE_V2 + ct.byteLength);
   out.set(entete, 0); out.set(new Uint8Array(ct), ENTETE_V2);
   return out.buffer;
@@ -280,7 +299,7 @@ async function ouvrirSansProgression(phrase) {
   if (!buf) throw new Error("Aucune Cortex à ouvrir sur cet appareil.");
   if (!estCortex(buf)) throw new Error("Ce fichier n'est pas une Cortex elephantAI.");
   const clair = await dechiffrer(buf, phrase);
-  const d = new SQL.Database(new Uint8Array(clair));
+  let d; try { d = new SQL.Database(new Uint8Array(clair)); } finally { effacer(clair); } // la copie en clair hors de sql.js est effacée aussitôt
   const v = d.exec("SELECT valeur FROM info WHERE cle='version_schema'");
   if (!v.length || !String(v[0].values[0][0]).startsWith("2")) { d.close(); throw new Error("Cette Cortex n'est pas au format v2 (c'est peut-être celle de la v1)."); }
   let rapportDelta = null;
@@ -298,7 +317,7 @@ async function ouvrirSansProgression(phrase) {
 const VERROU_DEF_MIN = 15;
 let derniereActivite = Date.now();
 function minutesVerrou() { const v = localStorage.getItem("eai4-verrou-min"), n = v === null ? VERROU_DEF_MIN : Number(v); return Number.isFinite(n) && n >= 0 ? n : VERROU_DEF_MIN; }
-function verrouiller() { if (db) db.close(); db = null; enDemo = false; aCherche = false; $("#btnVerrou").hidden = true; $("#res").innerHTML = ""; return demarrer(); }
+function verrouiller() { if (db) db.close(); db = null; effacerSensibles(); enDemo = false; aCherche = false; $("#btnVerrou").hidden = true; $("#res").innerHTML = ""; return demarrer(); }
 function verifierVerrou() {
   const m = minutesVerrou();
   if (db && !enDemo && m > 0 && Date.now() - derniereActivite >= m * 60000) { verrouiller(); toast(`Base refermée après ${m >= 1 ? m + " min" : Math.round(m * 60) + " s"} sans activité (Réglages › Verrouillage automatique).`); }
@@ -839,13 +858,13 @@ async function creerVierge() {
       const ancien = vSourceAjout === "cortex" ? await cortexImportee() : await idbGet("vierge");
       if (!ancien) throw new Error("base introuvable sur cet appareil : rien n'a été modifié");
       let clair; try { clair = await dechiffrer(ancien, phrase); } catch (e) { throw new Error("phrase incorrecte : ta base n'a pas été modifiée"); }
-      d = new SQL.Database(new Uint8Array(clair));
+      try { d = new SQL.Database(new Uint8Array(clair)); } finally { effacer(clair); }
       if (vSourceAjout === "cortex") { try { await Delta.appliquerEnAttente(d, phrase); } catch (e) {} J("Base de départ : ta sauvegarde Cortex restaurée."); }
     } else d = ElephantVierge.baseNeuve(SQL);
     progression(0.7, "Je range tes conversations…"); await new Promise((r) => setTimeout(r, 30));
     const r = ElephantVierge.ajouter(d, convs, J);
     J("Chiffrement…"); progression(0.85, "Je chiffre ta base…");
-    const blob = await chiffrer(d.export(), phrase); d.close();
+    const exporte = d.export(); let blob; try { blob = await chiffrer(exporte, phrase); } finally { effacer(exporte); } d.close();
     const avant = await idbGet("vierge"); if (avant) await idbPut("vierge-precedent", avant); // v4.0.3 : aussi avant un REMPLACEMENT
     await idbPut("vierge", blob); aUneBaseAppareil = true; base = "vierge"; localStorage.setItem("eai4-base", base);
     try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {} // demande au navigateur de ne pas effacer la base pour faire de la place

@@ -73,7 +73,7 @@ const Delta = (() => {
     const en = await idbGet("deltas"); if (!en || !en.length) return null;
     const total = { convs: 0, msgs: 0, ignores: 0, fichiers: 0, erreurs: [] }; let vers = null;
     for (const f of en) {
-      try { const clair = await dechiffrer(f.buf, phrase); const st = appliquer(d, new TextDecoder().decode(clair)); total.convs += st.convs; total.msgs += st.msgs; total.ignores += st.ignores; total.fichiers++; vers = st.vers || vers; }
+      try { const clair = await dechiffrer(f.buf, phrase); let st; try { st = appliquer(d, new TextDecoder().decode(clair)); } finally { effacer(clair); } total.convs += st.convs; total.msgs += st.msgs; total.ignores += st.ignores; total.fichiers++; vers = st.vers || vers; }
       catch (e) { total.erreurs.push(f.nom + " : " + (e.message || e)); if (typeof Ameliorations !== "undefined") Ameliorations.noter("erreur", "delta-refuse"); }
     }
     if (total.msgs) await enregistrer(d, phrase, vers);
@@ -82,7 +82,7 @@ const Delta = (() => {
     return total;
   }
   async function enregistrer(d, phrase, vers) {
-    const blob = await chiffrer(d.export(), phrase);
+    const exporte = d.export(); let blob; try { blob = await chiffrer(exporte, phrase); } finally { effacer(exporte); }
     const nb = un(d, "SELECT (SELECT COUNT(*) FROM messages) m, (SELECT COUNT(*) FROM conversations) c");
     const man = { application: "elephantAI (Cortex + correctifs)", version: vers || ("delta-" + new Date().toISOString().replace(/\D/g, "").slice(0, 14)), fabrique_le: new Date().toISOString(), fichier: "cortex.sqlite.gz.enc",
       taille: blob.byteLength, sha256: await sha256hex(blob), nb_messages: nb.m, nb_conversations: nb.c, note: "recompilée localement à partir de la Cortex précédente + correctifs (aucun recalcul complet)" };

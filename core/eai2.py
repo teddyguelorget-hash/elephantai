@@ -42,7 +42,7 @@ ITERATIONS = 600_000
 KDF_PBKDF2_SHA256 = 1
 KDF_ARGON2ID = 2
 ARGON2 = {"t": 3, "p": 1, "m_mio": 64}                 # identique à web/app.js
-A2_BORNES = {"t": (2, 10), "p": (1, 4), "m_mio": (19, 1024)}
+A2_BORNES = {"t": (2, 10), "p": (1, 4), "m_mio": (19, 256)}
 ITERATIONS_MIN, ITERATIONS_MAX = 600_000, 10_000_000   # refus d'un en-tête affaibli ou démesuré
 TAILLE_ENTETE_V2 = 7 + 1 + 4 + 16 + 12
 

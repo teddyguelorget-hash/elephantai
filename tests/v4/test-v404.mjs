@@ -15,7 +15,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "eai404-"));
 globalThis.hashwasm = require(W + "/argon2-wasm.js");
 const app = fs.readFileSync(W + "/app.js", "utf8"), normPhrase = (p) => String(p || "").trim().normalize("NFC").replace(/[\u2019\u2018\u02bc]/g, "'");
-const C = new Function("normPhrase", app.slice(app.indexOf('const MAGIC = "ELEAIM2"'), app.indexOf("async function sha256hex")) + "; return { chiffrer, dechiffrer, enteteDe, estCortex, ARGON2, A2_BORNES };")(normPhrase);
+const C = new Function("normPhrase", app.slice(app.indexOf('const MAGIC = "ELEAIM2"'), app.indexOf("async function sha256hex")) + "; return { chiffrer, dechiffrer, enteteDe, estCortex, ARGON2, A2_BORNES, effacer, effacerSensibles, argon2idEffacant, _sensibles };")(normPhrase);
 const u8 = (b) => new Uint8Array(b), hex = (a) => Buffer.from(a).toString("hex"), ab = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
 const PH = "phrase de test jetable 404 — l’éléphant", DATA = new TextEncoder().encode("conversation fictive ".repeat(80));
 try {
@@ -37,7 +37,7 @@ try {
   const t4 = u8(e1).slice(); t4[9] = 0; ok("JS : 0 voie (p=0) → refusé", (await refus(t4.buffer, /hors limites/)) === true);
   ok("JS : mauvaise phrase sur un fichier Argon2id → « Phrase incorrecte », rien de modifié", (await (async () => { try { await C.dechiffrer(e1, "autre"); return false; } catch (e) { return /Phrase incorrecte/.test(e.message); } })()));
   const p1 = await C.chiffrer(DATA, PH, 1); ok("JS : PBKDF2 (kdf 1) toujours écrivable sur demande et lisible (compatibilité 4.0.0 → 4.0.3)", C.enteteDe(p1).kdf === 1 && hex(u8(await C.dechiffrer(p1, PH))) === hex(DATA));
-  ok("JS : bornes Argon2id identiques à core/eai2.py", JSON.stringify(C.A2_BORNES) === JSON.stringify({ t: [2, 10], p: [1, 4], mMio: [19, 1024] }) && /A2_BORNES = \{"t": \(2, 10\), "p": \(1, 4\), "m_mio": \(19, 1024\)\}/.test(fs.readFileSync(R + "/core/eai2.py", "utf8")));
+  ok("JS : bornes Argon2id identiques à core/eai2.py", JSON.stringify(C.A2_BORNES) === JSON.stringify({ t: [2, 10], p: [1, 4], mMio: [19, 256] }) && /A2_BORNES = \{"t": \(2, 10\), "p": \(1, 4\), "m_mio": \(19, 256\)\}/.test(fs.readFileSync(R + "/core/eai2.py", "utf8")));
   fs.writeFileSync(tmp + "/js-a2.enc", u8(e1)); fs.writeFileSync(tmp + "/clair.bin", DATA);
   const py = JSON.parse(execFileSync("python3", ["-c", `import sys, json, os; sys.path.insert(0, sys.argv[1]); import eai2
 P, T = os.environ["P"], sys.argv[2]; clair = open(T + "/clair.bin", "rb").read(); r = {}
@@ -129,10 +129,26 @@ print(json.dumps({"meme": r("refait.apk"), "trafique": r("trafique.apk")}))`, R,
   ok("comparer_apk.py : un seul fichier modifié dans l'APK → différence détectée (code 1)", ca.trafique === 1, JSON.stringify(ca));
   ok("construire-apk.sh : EAI_APK_NON_SIGNE=1 produit le release non signé à comparer (documenté)", /EAI_APK_NON_SIGNE:-0\}" = 1 \]/.test(fs.readFileSync(R + "/android/construire-apk.sh", "utf8")) && /EAI_APK_NON_SIGNE=1/.test(fs.readFileSync(R + "/docs/CONSTRUIRE-ET-VERIFIER.md", "utf8")));
   ok("Aide : plus de « clé de test » pour l'APK (il est signé release par l'auteur) ; README : Python requis seulement depuis le code source (revue Perplexity)", !/clé de test/.test(fs.readFileSync(W + "/aide-questions.js", "utf8")) && /Python 3\.10\+ requis pour lancer depuis le code source/.test(fs.readFileSync(R + "/README.md", "utf8")));
+  // ---------------------------------------------------------------- 7. plafond Argon2id 256 Mio et effacement des données sensibles (revue ChatGPT)
+  const t5 = u8(e1).slice(); new DataView(t5.buffer).setUint16(10, 512, false); ok("JS : mémoire 512 Mio (> plafond 256 Mio) → refusée AVANT tout calcul", (await refus(t5.buffer, /hors limites/)) === true);
+  ok("JS : plafond Argon2id = 256 Mio, et l'écriture (64 Mio) reste sous le plafond", C.A2_BORNES.mMio[1] === 256 && C.ARGON2.mMio <= C.A2_BORNES.mMio[1]);
+  ok("JS : une base écrite avec les paramètres de 4.0.4 (64 Mio) et les vecteurs existants restent lisibles après le plafond", hex(u8(await C.dechiffrer(e1, PH))) === hex(DATA));
+  const z = new Uint8Array([1, 2, 3, 4]); C.effacer(z); ok("effacer() met un Uint8Array à zéro (fill(0))", z.every((x) => x === 0));
+  const zb = new Uint8Array([9, 9, 9]).buffer; C.effacer(zb); ok("effacer() met un ArrayBuffer à zéro", new Uint8Array(zb).every((x) => x === 0));
+  const instOrig = WebAssembly.instantiate, vus = [];
+  WebAssembly.instantiate = function (...a) { return Promise.resolve(instOrig.apply(this, a)).then((x) => { const i = x && x.exports ? x : x && x.instance; if (i && i.exports.memory) vus.push(i); return x; }); };
+  const PR = { password: "x", salt: new Uint8Array(16).fill(7), iterations: 2, parallelism: 1, memorySize: 1024, hashLength: 32, outputType: "binary" };
+  let kk; try { kk = await C.argon2idEffacant(hashwasm, { ...PR }); } finally { WebAssembly.instantiate = instOrig; }
+  ok("argon2idEffacant : même résultat que l'appel direct (copie), WebAssembly.instantiate restauré", kk.length === 32 && hex(kk) === hex(await hashwasm.argon2id({ ...PR })) && WebAssembly.instantiate === instOrig);
+  ok("argon2idEffacant : la mémoire WebAssembly d'Argon2id (≥ 1 Mio) est entièrement à zéro après le calcul", vus.length >= 1 && vus.some((i) => i.exports.memory.buffer.byteLength >= 1048576) && vus.every((i) => new Uint8Array(i.exports.memory.buffer).every((x) => x === 0)), String(vus.length));
+  C._sensibles.push(new Uint8Array([5, 5])); const gard = C._sensibles[C._sensibles.length - 1]; C.effacerSensibles(); ok("effacerSensibles() (appelé au verrouillage) vide la liste et met tout à zéro", C._sensibles.length === 0 && gard.every((x) => x === 0));
+  const appSrc = fs.readFileSync(W + "/app.js", "utf8"), deltaSrc = fs.readFileSync(W + "/delta.js", "utf8");
+  ok("verrouiller() appelle effacerSensibles() ; les copies en clair (base déchiffrée, export) sont effacées après usage (app.js, delta.js)", /function verrouiller\(\) \{[^}]*effacerSensibles\(\)/.test(appSrc) && (appSrc.match(/effacer\(clair\)/g) || []).length >= 2 && /effacer\(exporte\)/.test(appSrc) && /effacer\(exporte\)/.test(deltaSrc) && /effacer\(clair\)/.test(deltaSrc));
+  ok("la bibliothèque hash-wasm n'est pas modifiée (4.13.0, intégrité conservée)", fs.readFileSync(W + "/argon2-wasm.js", "utf8").includes("@license MIT") && !/effacer/.test(fs.readFileSync(W + "/argon2-wasm.js", "utf8")));
   // ---------------------------------------------------------------- 6. version et docs
   const [VN, VC] = fs.readFileSync(R + "/VERSION", "utf8").split("\n");
   ok("version : VERSION = 4.0.4 / versionCode 43, propagée (config.js, build.gradle)", VN === "4.0.4" && VC === "43" && require(W + "/config.js").version === VN && /versionCode 43\b/.test(fs.readFileSync(R + "/android/source/android/app/build.gradle", "utf8")));
-  ok("docs : FORMAT-CORTEX décrit kdf 2 = Argon2id et ses bornes", /kdf.*2.*Argon2id/s.test(fs.readFileSync(R + "/docs/FORMAT-CORTEX.md", "utf8")) && /19.*1024/.test(fs.readFileSync(R + "/docs/FORMAT-CORTEX.md", "utf8")));
+  ok("docs : FORMAT-CORTEX décrit kdf 2 = Argon2id et ses bornes", /kdf.*2.*Argon2id/s.test(fs.readFileSync(R + "/docs/FORMAT-CORTEX.md", "utf8")) && /19.*256/.test(fs.readFileSync(R + "/docs/FORMAT-CORTEX.md", "utf8")));
   ok("docs : CHANGELOG a une entrée 4.0.4", /##.*4\.0\.4/.test(fs.readFileSync(R + "/CHANGELOG.md", "utf8")));
   ok("requirements.txt : cryptography ≥ 44 (Argon2id côté Python)", /^cryptography==(4[4-9]|[5-9]\d)\./m.test(fs.readFileSync(R + "/requirements.txt", "utf8")));
 } catch (x) { ok("exécution sans exception", false, x.stack); }
