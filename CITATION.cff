@@ -7,13 +7,14 @@ authors:
   - family-names: "Guelorget"
     given-names: "Teddy"
     alias: "TedX"
-version: "4.0.3"
-date-released: "2026-12-03"
+version: "4.0.4"
+date-released: "2026-12-05"
 doi: 10.5281/zenodo.24766175
 identifiers:
   - type: doi
     value: "10.5281/zenodo.24766175"
     description: "Concept DOI (toutes les versions) — DOI à citer de préférence"
+  # DOI de la version 4.0.4 : à ajouter ici APRÈS son dépôt sur Zenodo (il n'existe pas encore)
   - type: doi
     value: "10.5281/zenodo.24770296"
     description: "DOI de la version 4.0.3"

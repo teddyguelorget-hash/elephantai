@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only — Copyright (c) 2025-2026 Teddy Guelorget -->
-# Architecture elephantAI (v4, à jour pour 4.0.3)
+# Architecture elephantAI (v4, à jour pour 4.0.4)
 
 Ce document est le plan pour s'y retrouver vite. Les formats sont spécifiés à part, indépendamment du code : [`FORMAT-CORTEX.md`](FORMAT-CORTEX.md).
 Voir aussi : [`MODELE-DE-MENACE.md`](MODELE-DE-MENACE.md), [`API-MCP.md`](API-MCP.md), [`CONSTRUIRE-ET-VERIFIER.md`](CONSTRUIRE-ET-VERIFIER.md), [`../GOVERNANCE.md`](../GOVERNANCE.md).

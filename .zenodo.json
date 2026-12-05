@@ -30,18 +30,18 @@
       "scheme": "url"
     },
     {
-      "identifier": "https://github.com/teddyguelorget-hash/elephantai/tree/v4.0.3/docs/FORMAT-CORTEX.md",
+      "identifier": "https://github.com/teddyguelorget-hash/elephantai/tree/v4.0.4/docs/FORMAT-CORTEX.md",
       "relation": "isDocumentedBy",
       "scheme": "url"
     },
     {
-      "identifier": "10.5281/zenodo.24767700",
+      "identifier": "10.5281/zenodo.24770296",
       "relation": "isNewVersionOf",
       "scheme": "doi"
     }
   ],
-  "notes": "Version 4.0.3 (3 décembre 2026). Concept DOI (toutes les versions) : 10.5281/zenodo.24766175. Double licence : AGPL-3.0-only ou licence commerciale (COMMERCIAL.md). Le DOI atteste le contenu et la date de l'archive source, pas la titularité des droits ni l'authenticité des binaires (voir docs/PREUVE-ET-CONFIANCE.md). Binaires signés et empreintes SHA-256 : Release GitHub v4.0.3.",
-  "version": "4.0.3",
-  "publication_date": "2026-12-03",
+  "notes": "Version 4.0.4 (5 décembre 2026). Concept DOI (toutes les versions) : 10.5281/zenodo.24766175. Double licence : AGPL-3.0-only ou licence commerciale (COMMERCIAL.md). Le DOI atteste le contenu et la date de l'archive source, pas la titularité des droits ni l'authenticité des binaires (voir docs/PREUVE-ET-CONFIANCE.md). Binaires signés et empreintes SHA-256 : Release GitHub v4.0.4.",
+  "version": "4.0.4",
+  "publication_date": "2026-12-05",
   "language": "fra"
 }
