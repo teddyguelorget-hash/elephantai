@@ -1,6 +1,6 @@
 # Journal des versions — elephantAI
 
-## 4.0.4 — candidat (3 décembre 2026) — finitions après les relectures de la 4.0.3
+## 4.0.4 — 5 décembre 2026 — finitions après les relectures de la 4.0.3
 - **Chiffrement : Argon2id** (`kdf` 2 de l'en-tête `ELEAIM2`, RFC 9106 : 64 Mio, 3 passes, 1 voie) pour toute base écrite par l'appli ; bornes vérifiées **avant** tout calcul (2–10 passes, 1–4 voies, 19–256 Mio) ; paramètres authentifiés (AAD). Les fichiers PBKDF2 (4.0.0 → 4.0.3) et `ELEAIM1` restent lisibles. Bibliothèque : hash-wasm 4.13.0 (MIT, WebAssembly embarqué, `web/argon2-wasm.js`), vérifiée contre le vecteur de référence d'Argon2 ; Python (`core/eai2.py`) lit et écrit Argon2id avec `cryptography` ≥ 44 (épinglé à 46.0.3). Nouveaux vecteurs publics Argon2id dans `tests/data/vecteurs-format/`.
 - **Plafond mémoire Argon2id à 256 Mio** (revue ChatGPT) : un fichier dont l'en-tête réclame plus est refusé avant tout calcul (avant : 1 024 Mio) ; l'appli écrit toujours 64 Mio, donc toutes les bases existantes restent lisibles. **Effacement des données sensibles** : phrase en octets, clé brute, copie en clair de la base et export sont mis à zéro (`Uint8Array.fill(0)`) dès qu'ils ont servi ; la mémoire WebAssembly d'Argon2id est mise à zéro dès le calcul fini et de nouveau au verrouillage. Tests ajoutés.
 - **Verrouillage automatique** : la base se referme après 15 min sans activité (Réglages : 5, 15, 30 min, 1 h ou jamais).

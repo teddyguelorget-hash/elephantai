@@ -31,10 +31,10 @@ La version 4.0.0 est la **première base publique** du projet : elle est livrée
 
 ## Installation rapide
 
-Tous les binaires officiels sont dans les **[Releases GitHub](https://github.com/teddyguelorget-hash/elephantai/releases)** (dernière : [v4.0.3](https://github.com/teddyguelorget-hash/elephantai/releases/tag/v4.0.3), binaires reconstruits depuis le tag `v4.0.3`). Chaque release joint un fichier [`SHA256SUMS.txt`](https://github.com/teddyguelorget-hash/elephantai/releases/download/v4.0.3/SHA256SUMS.txt). Les mêmes empreintes sont recopiées plus bas, dans ce README (canal séparé de la release).
+Tous les binaires officiels sont dans les **[Releases GitHub](https://github.com/teddyguelorget-hash/elephantai/releases)** (dernière : [v4.0.4](https://github.com/teddyguelorget-hash/elephantai/releases/tag/v4.0.4), Android reconstruit depuis le tag `v4.0.4` ; Windows et Linux restent ceux de la [v4.0.3](https://github.com/teddyguelorget-hash/elephantai/releases/tag/v4.0.3) pour l'instant). Chaque release joint un fichier [`SHA256SUMS.txt`](https://github.com/teddyguelorget-hash/elephantai/releases/download/v4.0.4/SHA256SUMS.txt). Les mêmes empreintes sont recopiées plus bas, dans ce README (canal séparé de la release).
 
 ### Android
-1. Télécharge [`elephantAI-v4.0.3-release.apk`](https://github.com/teddyguelorget-hash/elephantai/releases/download/v4.0.3/elephantAI-v4.0.3-release.apk) depuis la [Release v4.0.3](https://github.com/teddyguelorget-hash/elephantai/releases/tag/v4.0.3) (build **release**, signé par l'auteur, non débogable). Elle s'installe **par-dessus** la v4.0.0 / v4.0.1 / v4.0.2 release (même clé) en gardant ta base.
+1. Télécharge [`elephantAI-v4.0.4-release.apk`](https://github.com/teddyguelorget-hash/elephantai/releases/download/v4.0.4/elephantAI-v4.0.4-release.apk) depuis la [Release v4.0.4](https://github.com/teddyguelorget-hash/elephantai/releases/tag/v4.0.4) (build **release**, signé par l'auteur, non débogable). Elle s'installe **par-dessus** la v4.0.0 / v4.0.1 / v4.0.2 / v4.0.3 release (même clé) en gardant ta base.
 2. Touche le fichier dans l'appli Fichiers. Android demande d'autoriser « Installer des applis inconnues » pour l'appli qui ouvre l'APK : autorise-la (tu pourras le retirer après).
 3. **Play Protect** peut proposer d'analyser l'appli ou afficher « Appli non reconnue » : c'est normal hors Play Store. Laisse l'analyse se faire, puis « Plus de détails » → « Installer quand même ». Vérifie l'empreinte (plus bas) si tu as un doute.
 4. Ouvre « elephantAI v4 » (identifiant `org.elephantai.v4`) : au premier lancement, l'éléphant te fait une courte visite guidée (que tu peux passer, et revoir depuis l'Aide), puis « Créer ma base ».
@@ -43,9 +43,9 @@ Si tu avais installé l'ancien APK « debug », désinstalle-le d'abord (exporte
 
 ### Vérifier les fichiers
 
-Ces empreintes sont publiées **ici, sur la branche `main`**, en plus de celles jointes à la [Release](https://github.com/teddyguelorget-hash/elephantai/releases/tag/v4.0.3). C'est un **canal séparé** : quelqu'un qui pourrait remplacer les binaires d'une release (et le `SHA256SUMS.txt` ou la clé publique qui l'accompagnent) ne modifierait pas automatiquement ce README. Compare toujours ce que tu télécharges avec les valeurs ci-dessous (ou avec une copie de ce fichier que tu as déjà mise de côté). Portée de cette preuve et limites : [`docs/PREUVE-ET-CONFIANCE.md`](docs/PREUVE-ET-CONFIANCE.md).
+Ces empreintes sont publiées **ici, sur la branche `main`**, en plus de celles jointes à la [Release](https://github.com/teddyguelorget-hash/elephantai/releases/tag/v4.0.4). C'est un **canal séparé** : quelqu'un qui pourrait remplacer les binaires d'une release (et le `SHA256SUMS.txt` ou la clé publique qui l'accompagnent) ne modifierait pas automatiquement ce README. Compare toujours ce que tu télécharges avec les valeurs ci-dessous (ou avec une copie de ce fichier que tu as déjà mise de côté). Portée de cette preuve et limites : [`docs/PREUVE-ET-CONFIANCE.md`](docs/PREUVE-ET-CONFIANCE.md).
 
-Les sommes SHA-256 ci-dessous ont été vérifiées le 3 décembre 2026 (Europe/Paris, v4.0.3) en retéléchargeant chaque fichier publié et en recalculant son empreinte : elles correspondent aux fichiers réellement publiés.
+Les sommes SHA-256 ci-dessous ont été vérifiées le 5 décembre 2026 (Europe/Paris, v4.0.4) en retéléchargeant chaque fichier publié et en recalculant son empreinte : elles correspondent aux fichiers réellement publiés.
 
 #### Clé GPG (tags signés)
 
@@ -67,22 +67,22 @@ gpg --fingerprint B3DB52DE44A55E785E5EA3DF789DBDEB1984F06D
 
 # Vérifier le tag git signé (depuis un clone du dépôt).
 # `git tag -v` appelle gpg --verify sur l'objet du tag.
-git tag -v v4.0.3
-# équivalent : git verify-tag v4.0.3
+git tag -v v4.0.4
+# équivalent : git verify-tag v4.0.4
 ```
 
 Si tu as un fichier de signature détachée (`.sig` / `.asc` à côté d'un fichier), la commande directe est `gpg --verify fichier.sig fichier`.
 
 #### Certificat de l'APK Android
 
-L'APK officiel `elephantAI-v4.0.3-release.apk` (comme les APK v4.0.0 à v4.0.3 avant lui ; build **release**, non débogable) doit être signé par le certificat **CN=Teddy Guelorget**, empreinte SHA-256 :
+L'APK officiel `elephantAI-v4.0.4-release.apk` (comme les APK v4.0.0 à v4.0.3 avant lui ; build **release**, non débogable) doit être signé par le certificat **CN=Teddy Guelorget**, empreinte SHA-256 :
 
 ```
 A4:EB:DF:45:78:61:DF:3B:14:77:BF:51:81:82:11:58:49:F4:35:E3:F1:FD:4F:BC:91:FB:19:4E:6F:D3:97:4C
 ```
 
 ```bash
-apksigner verify --print-certs elephantAI-v4.0.3-release.apk
+apksigner verify --print-certs elephantAI-v4.0.4-release.apk
 # → Signer #1 certificate DN: CN=Teddy Guelorget
 # → Signer #1 certificate SHA-256 digest:
 #   a4ebdf457861df3b1477bf518182115849f435e3f1fd4fbc91fb194e6fd3974c
@@ -92,28 +92,23 @@ Toute autre empreinte = APK non officiel : ne l'installe pas. Détails : [`docs/
 
 #### Sommes SHA-256 des fichiers publiés
 
-Contenu de [`SHA256SUMS.txt`](https://github.com/teddyguelorget-hash/elephantai/releases/download/v4.0.3/SHA256SUMS.txt) de la release **v4.0.3** (binaires reconstruits depuis le tag `v4.0.3`) :
+Contenu de [`SHA256SUMS.txt`](https://github.com/teddyguelorget-hash/elephantai/releases/download/v4.0.4/SHA256SUMS.txt) de la release **v4.0.4** (APK et source reconstruits depuis le tag `v4.0.4` ; Windows et Linux n'y figurent pas) :
 
 ```
 cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30  Apache-2.0.txt
-312ba6d26931884ba0fd293455e210447f22399441eed35ff3b07371dd8d1061  elephantAI-v4.0.3-release.apk
-784b50593783668fac8089ecfddccab580bcf446c4435d89259bf242be0845f9  elephantAI-v4.0.3-windows-portable.zip
+f6d104e8620155f3a57ff20f036d04f17729ac898281522ab687ccf42f15df44  elephantAI-v4.0.4-release.apk
 d63d83890f1b77c847c06a748143dc02ac1660ea51adce553838240cc59c658c  elephantai-v4-cle-publique-gpg.asc
-c5fa9ac0deecee4a5c9b6e479a0ea1970b932cd969c96f33edf21564e003726b  elephantai-v4.0.3-linux
-bba0b9e761b5f8d93a5599478f3c24c6fa689340cd84c47526ff384009444b00  elephantai-v4.0.3-linux-web.tar.gz
-a18f47c7bfbe0b76a8b032c8f80a55fc43ed4af392a4c3ab2eac29f82c50fb24  elephantai-v4.0.3-source.zip
-08f9caeeb7d452a4f2330971270317a7587fcfbe97d3b7ddee66686234f3923d  elephantai-v4.0.3.exe
-00f25b83176b39e4874ec5ba670d8ec3140fe1cf8a3b40aef4c59badeabfef3d  elephantai-v4_4.0.3_amd64.deb
+3f20337ea44bdd11a644991d3bb420111455d8aa7e363b2e6d07c4c4d65161ec  elephantai-v4.0.4-source.zip
 ```
 
-Releases précédentes (toujours en ligne) : [v4.0.2](https://github.com/teddyguelorget-hash/elephantai/releases/tag/v4.0.2), [v4.0.1](https://github.com/teddyguelorget-hash/elephantai/releases/tag/v4.0.1) et [v4.0.0](https://github.com/teddyguelorget-hash/elephantai/releases/tag/v4.0.0). Leurs empreintes sont dans leur propre `SHA256SUMS.txt` et dans l'historique de ce fichier (v4.0.2 : [README au commit 3824f2a](https://github.com/teddyguelorget-hash/elephantai/blob/3824f2a/README.md#sommes-sha-256-des-fichiers-publi%C3%A9s) ; v4.0.1 et v4.0.0 : [README au commit 2dba9a6](https://github.com/teddyguelorget-hash/elephantai/blob/2dba9a63c1995e0da6b671fdf53cb1dd817aaa4c/README.md#sommes-sha-256-des-fichiers-publi%C3%A9s)).
+Releases précédentes (toujours en ligne) : [v4.0.3](https://github.com/teddyguelorget-hash/elephantai/releases/tag/v4.0.3) (y compris les binaires Windows et Linux, encore à utiliser en attendant une 4.0.4 pour ces systèmes), [v4.0.2](https://github.com/teddyguelorget-hash/elephantai/releases/tag/v4.0.2), [v4.0.1](https://github.com/teddyguelorget-hash/elephantai/releases/tag/v4.0.1) et [v4.0.0](https://github.com/teddyguelorget-hash/elephantai/releases/tag/v4.0.0). Leurs empreintes sont dans leur propre `SHA256SUMS.txt` et dans l'historique de ce fichier (v4.0.3 : [README au commit 9a51bb2](https://github.com/teddyguelorget-hash/elephantai/blob/9a51bb2/README.md#sommes-sha-256-des-fichiers-publi%C3%A9s) ; v4.0.2 : [README au commit 3824f2a](https://github.com/teddyguelorget-hash/elephantai/blob/3824f2a/README.md#sommes-sha-256-des-fichiers-publi%C3%A9s) ; v4.0.1 et v4.0.0 : [README au commit 2dba9a6](https://github.com/teddyguelorget-hash/elephantai/blob/2dba9a63c1995e0da6b671fdf53cb1dd817aaa4c/README.md#sommes-sha-256-des-fichiers-publi%C3%A9s)).
 
 ```bash
 # Linux / macOS : place SHA256SUMS.txt à côté des fichiers téléchargés, puis :
 sha256sum -c SHA256SUMS.txt
 
 # Windows PowerShell (exemple pour un fichier) :
-Get-FileHash .\elephantAI-v4.0.3-release.apk -Algorithm SHA256
+Get-FileHash .\elephantAI-v4.0.4-release.apk -Algorithm SHA256
 ```
 
 Les `.exe` Windows ne sont pas signés Authenticode : SmartScreen affichera un avertissement ; fie-toi à l'empreinte SHA-256 ci-dessus.
@@ -125,10 +120,10 @@ Python 3.10+ requis pour lancer depuis le code source (les versions Linux et Win
 ```
 L'appli s'ouvre dans ton navigateur sur `http://127.0.0.1:<port>` (serveur local uniquement). Données dans `./donnees-locales/` (ou `$ELEPHANTAI_V4_PC`).
 
-Ou, sans Python : l'exécutable Linux autonome `elephantai-v4.0.3-linux`, le paquet `elephantai-v4_4.0.3_amd64.deb` ou l'archive `elephantai-v4.0.3-linux-web.tar.gz` de la Release.
+Ou, sans Python : l'exécutable Linux autonome `elephantai-v4.0.3-linux`, le paquet `elephantai-v4_4.0.3_amd64.deb` ou l'archive `elephantai-v4.0.3-linux-web.tar.gz` de la [Release v4.0.3](https://github.com/teddyguelorget-hash/elephantai/releases/tag/v4.0.3) (pas encore de binaire Linux 4.0.4).
 
 ### Windows
-`elephantai-v4.0.3.exe` ou `elephantAI-v4.0.3-windows-portable.zip` depuis la Release (non signés Authenticode : Windows SmartScreen affiche un avertissement, vérifie l'empreinte SHA-256), ou `python windows\src\elephantai_pc.py` (Python 3.10+).
+`elephantai-v4.0.3.exe` ou `elephantAI-v4.0.3-windows-portable.zip` depuis la [Release v4.0.3](https://github.com/teddyguelorget-hash/elephantai/releases/tag/v4.0.3) (pas encore de binaire Windows 4.0.4 ; non signés Authenticode : Windows SmartScreen affiche un avertissement, vérifie l'empreinte SHA-256), ou `python windows\src\elephantai_pc.py` (Python 3.10+).
 
 ### Chromebook
 Le `.deb` dans l'environnement Linux du Chromebook (conseillé), ou l'APK.
@@ -218,7 +213,7 @@ Signale une faille **en privé** via [GitHub Security Advisories](https://github
 
 ## Auteur
 
-**Teddy Guelorget** (« TedX ») — compte GitHub [`teddyguelorget-hash`](https://github.com/teddyguelorget-hash). Pour citer le projet, vois [`CITATION.cff`](CITATION.cff) et le **DOI concept (toutes les versions)** : [10.5281/zenodo.24766175](https://doi.org/10.5281/zenodo.24766175). DOI de la version 4.0.3 seule : [10.5281/zenodo.24770296](https://doi.org/10.5281/zenodo.24770296) ; version 4.0.2 : [10.5281/zenodo.24767700](https://doi.org/10.5281/zenodo.24767700) ; version 4.0.1 : [10.5281/zenodo.24766176](https://doi.org/10.5281/zenodo.24766176).
+**Teddy Guelorget** (« TedX ») — compte GitHub [`teddyguelorget-hash`](https://github.com/teddyguelorget-hash). Pour citer le projet, vois [`CITATION.cff`](CITATION.cff) et le **DOI concept (toutes les versions)** : [10.5281/zenodo.24766175](https://doi.org/10.5281/zenodo.24766175). DOI de la version 4.0.4 seule : [10.5281/zenodo.24874221](https://doi.org/10.5281/zenodo.24874221) ; version 4.0.3 : [10.5281/zenodo.24770296](https://doi.org/10.5281/zenodo.24770296) ; version 4.0.2 : [10.5281/zenodo.24767700](https://doi.org/10.5281/zenodo.24767700) ; version 4.0.1 : [10.5281/zenodo.24766176](https://doi.org/10.5281/zenodo.24766176).
 
 ## Licence : double licence AGPL-3.0 + commerciale
 

@@ -14,7 +14,9 @@ identifiers:
   - type: doi
     value: "10.5281/zenodo.24766175"
     description: "Concept DOI (toutes les versions) — DOI à citer de préférence"
-  # DOI de la version 4.0.4 : à ajouter ici APRÈS son dépôt sur Zenodo (il n'existe pas encore)
+  - type: doi
+    value: "10.5281/zenodo.24874221"
+    description: "DOI de la version 4.0.4"
   - type: doi
     value: "10.5281/zenodo.24770296"
     description: "DOI de la version 4.0.3"

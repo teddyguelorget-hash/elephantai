@@ -19,7 +19,7 @@ Latest release: **4.0.4** (Argon2id encryption, automatic lock, memory wiped on 
 - Experimental "multi-AI conference" module, **off by default** — it may breach some services' terms of use (see the French README).
 
 ## Install
-Binaries (Android APK signed release, Windows, Linux, `.deb`) are in [GitHub Releases](https://github.com/teddyguelorget-hash/elephantai/releases), with `SHA256SUMS.txt`; checksums, GPG key fingerprint (signed tags) and APK certificate fingerprint are also copied in [README.md](README.md#vérifier-les-fichiers). Or run `python3 windows/src/elephantai_pc.py` (Python 3.10+) and open the local page.
+The latest **Android** APK is in [GitHub Release v4.0.4](https://github.com/teddyguelorget-hash/elephantai/releases/tag/v4.0.4) (`SHA256SUMS.txt` included). Windows and Linux binaries are still those of [v4.0.3](https://github.com/teddyguelorget-hash/elephantai/releases/tag/v4.0.3) for now. Checksums, GPG key fingerprint (signed tags) and APK certificate fingerprint are also copied in [README.md](README.md#vérifier-les-fichiers). Or run `python3 windows/src/elephantai_pc.py` (Python 3.10+) and open the local page.
 
 ## Getting your history
 
@@ -55,4 +55,4 @@ Issues and discussions are welcome (any language). External **code** contributio
 ## Licence
 Dual licence: **AGPL-3.0-only** ([`LICENSE`](LICENSE)) or a **commercial licence** for closed products ([`COMMERCIAL.md`](COMMERCIAL.md)). The "elephantAI" name and logo are not covered by the code licence ([`NOTICE`](NOTICE)). Your imported data and your Cortex belong to you.
 
-Cite: concept DOI [10.5281/zenodo.24766175](https://doi.org/10.5281/zenodo.24766175) ([`CITATION.cff`](CITATION.cff)). Author: Teddy Guelorget ("TedX").
+Cite: concept DOI [10.5281/zenodo.24766175](https://doi.org/10.5281/zenodo.24766175); version 4.0.4: [10.5281/zenodo.24874221](https://doi.org/10.5281/zenodo.24874221) ([`CITATION.cff`](CITATION.cff)). Author: Teddy Guelorget ("TedX").
