@@ -1,0 +1,29 @@
+name: Tests elephantAI v4
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  tests-v4:
+    name: Tests v4 (sans navigateur)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Test import + aide
+        run: node tests/v4/test-import-aide.mjs
+
+      - name: Test securite
+        run: node tests/v4/test-securite.mjs
+
+      - name: Test v4.0.3
+        run: node tests/v4/test-v403.mjs
